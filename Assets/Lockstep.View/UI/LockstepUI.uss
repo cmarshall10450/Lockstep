@@ -18,12 +18,13 @@
 
 /* ---------- layout ---------- */
 
+/* The 3D view fills the screen; everything else floats over it. */
 .root {
     flex-grow: 1;
-    flex-direction: row;
 }
 
-.labels-layer {
+.labels-layer,
+.windows-layer {
     position: absolute;
     left: 0;
     top: 0;
@@ -31,27 +32,193 @@
     bottom: 0;
 }
 
-.side-panel {
-    width: 500px;
-    padding: 18px 18px 12px 18px;
-    background-color: var(--panel);
-    border-right-width: 1px;
-    border-right-color: var(--border);
+.board-space {
+    position: absolute;
+    left: 452px;
+    top: 20px;
+    right: 20px;
+    bottom: 110px;
 }
 
-.board-area {
-    flex-grow: 1;
-    padding: 16px 20px 16px 20px;
+.level-card {
+    position: absolute;
+    left: 16px;
+    top: 16px;
+    width: 420px;
+    padding: 16px 16px 14px 16px;
+    background-color: rgba(21, 26, 33, 0.94);
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 10px;
+}
+
+.card-heading {
+    margin-top: 12px;
+    margin-bottom: 6px;
+    color: var(--faint);
+    font-size: 11px;
+    letter-spacing: 1px;
+    -unity-font-style: bold;
+}
+
+.robot-chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.robot-chip {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 6px 6px 0;
+    padding: 5px 10px;
+}
+
+.robot-chip--open {
+    border-color: #4A5A70;
+    background-color: #2A3343;
+}
+
+.robot-chip__swatch {
+    width: 10px;
+    height: 10px;
+    margin-right: 7px;
+    border-radius: 5px;
+}
+
+.robot-chip__line {
+    margin-left: 6px;
+    color: var(--faint);
+    font-size: 11px;
+}
+
+.notices {
+    margin-top: 4px;
 }
 
 .board-top {
+    position: absolute;
+    left: 452px;
+    top: 16px;
+    right: 16px;
     flex-direction: row;
     align-items: flex-start;
     justify-content: space-between;
 }
 
-.board-space {
+.bottom-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 14px;
+    align-items: center;
+}
+
+.camera-help {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 8px;
+    padding: 4px 6px 4px 12px;
+    border-radius: 6px;
+    background-color: rgba(15, 18, 23, 0.7);
+}
+
+.camera-help__text {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.reset-view {
+    margin: 0 0 0 10px;
+    padding: 3px 10px;
+    font-size: 12px;
+}
+
+/* ---------- floating robot editor windows ---------- */
+
+.robot-window {
+    position: absolute;
+    min-width: 300px;
+    min-height: 200px;
+    background-color: rgba(15, 18, 23, 0.97);
+    border-width: 1px;
+    border-top-width: 3px;
+    border-color: var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.robot-window__header {
+    flex-direction: row;
+    align-items: center;
+    height: 34px;
+    padding: 0 6px 0 12px;
+    background-color: var(--panel-2);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--border);
+}
+
+.robot-window__swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 6px;
+    margin-right: 8px;
+}
+
+.robot-window__title {
+    -unity-font-style: bold;
+    color: #FFFFFF;
+    font-size: 14px;
+}
+
+.robot-window__line {
     flex-grow: 1;
+    margin-left: 10px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.robot-window__close {
+    width: 26px;
+    height: 24px;
+    padding: 0;
+    font-size: 16px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    color: var(--muted);
+}
+
+.robot-window__close:hover {
+    background-color: #3A1E21;
+    color: #FFFFFF;
+}
+
+.robot-window > .code-editor {
+    border-width: 0;
+    border-radius: 0;
+}
+
+.robot-window__diagnostics {
+    flex-shrink: 0;
+    max-height: 90px;
+    padding: 4px 6px 0 6px;
+    border-top-width: 1px;
+    border-top-color: var(--border);
+}
+
+.robot-window__grip {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 16px;
+    height: 16px;
+    border-right-width: 3px;
+    border-bottom-width: 3px;
+    border-color: #4A5566;
+    border-bottom-right-radius: 7px;
+}
+
+.robot-window__grip:hover {
+    border-color: var(--accent);
 }
 
 /* ---------- generic controls (there is no default theme) ---------- */
@@ -205,49 +372,7 @@
     -unity-font-style: bold;
 }
 
-/* ---------- robot tabs ---------- */
-
-.robot-tabs {
-    flex-direction: row;
-    margin-top: 10px;
-}
-
-.robot-tab {
-    flex-direction: row;
-    align-items: center;
-    margin-right: 4px;
-    padding: 6px 12px;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    border-bottom-width: 0;
-    background-color: var(--panel-2);
-    color: var(--muted);
-}
-
-.robot-tab--selected {
-    background-color: var(--bg);
-    color: #FFFFFF;
-}
-
-.robot-tab__swatch {
-    width: 10px;
-    height: 10px;
-    margin-right: 7px;
-    border-radius: 5px;
-}
-
-.robot-tab__line {
-    margin-left: 6px;
-    color: var(--faint);
-    font-size: 11px;
-}
-
 /* ---------- code editor ---------- */
-
-.code-editor-host {
-    flex-grow: 1;
-    min-height: 160px;
-}
 
 .code-editor {
     flex-grow: 1;
@@ -345,11 +470,6 @@
 
 /* ---------- diagnostics ---------- */
 
-.diagnostics {
-    max-height: 96px;
-    margin-top: 6px;
-}
-
 .diagnostic {
     flex-direction: row;
     padding: 4px 8px;
@@ -440,14 +560,12 @@
     background-color: #276F49;
 }
 
-.shortcut-hint {
-    margin-top: 8px;
-    color: var(--faint);
-    font-size: 11px;
-    -unity-text-align: middle-center;
-}
 
 /* ---------- board overlay: status and outcome ---------- */
+
+.status-row:hover {
+    background-color: var(--panel-3);
+}
 
 .status-panel {
     padding: 10px 12px;
@@ -460,6 +578,8 @@
 
 .status-row {
     flex-direction: row;
+    padding: 2px 4px;
+    border-radius: 4px;
     align-items: center;
     margin-bottom: 4px;
 }
@@ -734,4 +854,153 @@
     padding: 0 4px;
     border-radius: 3px;
     background-color: rgba(30, 90, 50, 0.9);
+}
+
+/* ---------- settings ---------- */
+
+.settings-button {
+    margin-left: 6px;
+    padding: 7px;
+}
+
+.modal {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(5, 7, 10, 0.62);
+}
+
+.modal--hidden {
+    display: none;
+}
+
+.settings-card {
+    width: 560px;
+    max-height: 92%;
+    padding: 20px 24px 22px 24px;
+    background-color: var(--panel);
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 10px;
+}
+
+.settings-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.settings-title {
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: #FFFFFF;
+}
+
+.settings-heading {
+    margin-top: 14px;
+    margin-bottom: 6px;
+    color: var(--faint);
+    font-size: 11px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+}
+
+.settings-row > .segment {
+    flex-grow: 1;
+    height: 34px;
+}
+
+.resolution-list {
+    height: 270px;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: var(--radius);
+    background-color: var(--bg);
+}
+
+.resolution-row {
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    height: 32px;
+    padding: 0 12px;
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    -unity-text-align: middle-left;
+}
+
+.resolution-row:hover {
+    background-color: var(--panel-3);
+}
+
+.resolution-row--selected {
+    background-color: #24364D;
+}
+
+.resolution-row--selected:hover {
+    background-color: #2A4060;
+}
+
+.resolution-row:disabled {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.resolution-row__size {
+    width: 130px;
+    font-size: 15px;
+    -unity-font-style: bold;
+}
+
+.resolution-row__aspect {
+    width: 60px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.resolution-row__tag {
+    color: var(--accent);
+    font-size: 12px;
+}
+
+.resolution-row--selected > .resolution-row__size {
+    color: #FFFFFF;
+}
+
+.settings-note {
+    margin-top: 6px;
+    white-space: normal;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.font-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.font-size-value {
+    width: 70px;
+    -unity-text-align: middle-center;
+    font-size: 16px;
+    -unity-font-style: bold;
+}
+
+.font-reset {
+    margin: 0 0 0 12px;
+    align-self: auto;
+}
+
+.font-preview {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background-color: var(--bg);
+    color: #C792EA;
 }

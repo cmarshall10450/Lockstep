@@ -36,6 +36,7 @@ namespace Lockstep.View
         readonly List<WorldLabel> staticLabels = new List<WorldLabel>();
         GameObject failMarker;
         Mesh wallMesh;
+        Mesh envMesh;
         Renderer[] failRenderers = new Renderer[0];
         MaterialPropertyBlock failBlock;
 
@@ -47,6 +48,15 @@ namespace Lockstep.View
         Simulation facingFor;
 
         public IReadOnlyList<WorldLabel> Labels => labels;
+
+        public int RobotCount => robots.Length;
+
+        public int IndexOf(RobotView robot) => System.Array.IndexOf(robots, robot);
+
+        /// <summary>Where a robot's number badge floats, above its cab.</summary>
+        public Vector3 RobotBadge(int robot) => robots[robot].transform.position + Vector3.up * BadgeHeight;
+
+        const float BadgeHeight = 1.15f;
         public LevelDef Level => level;
 
         /// <summary>World-space box around the whole board, for framing the camera.</summary>
@@ -99,6 +109,7 @@ namespace Lockstep.View
             var centre = new Vector3((level.Width - 1) / 2f, 0f, -(level.Height - 1) / 2f);
             GameObject plinth = Spawn(art.Plinth, centre, "Plinth");
             plinth.transform.localScale = new Vector3(level.Width + 0.5f, 1f, level.Height + 0.5f);
+            BuildEnvironment(centre);
 
             robots = new RobotView[level.RobotCount];
             idleYaw = new float[level.RobotCount];
@@ -106,6 +117,10 @@ namespace Lockstep.View
             {
                 robots[r] = Instantiate(art.Robot, transform);
                 robots[r].name = "Robot " + (r + 1);
+                // So a click on the robot can find it (BoardInput raycasts).
+                var hitBox = robots[r].gameObject.AddComponent<BoxCollider>();
+                hitBox.center = new Vector3(0f, 0.32f, 0f);
+                hitBox.size = new Vector3(0.62f, 0.64f, 0.7f);
                 robots[r].SetPaint(art.RobotColor(r));
                 robots[r].SetVisor(art.VisorRunning);
                 idleYaw[r] = 90f; // facing east until it has moved
@@ -133,8 +148,15 @@ namespace Lockstep.View
                 return level.InBounds(q) && level.TileAt(q) == TileKind.Wall && level.GlyphAt(q) == '#';
             }
 
-            var kit = new MeshKit(2);
-            const float bottom = -0.12f, top = WallHeight;
+            bool IsWorkFloor(int x, int y)
+            {
+                var q = new Int2(x, y);
+                return level.InBounds(q) && level.TileAt(q) != TileKind.Wall;
+            }
+
+            // Submeshes: side panels, top plate, hazard stripes on edges that face the working floor.
+            var kit = new MeshKit(3);
+            const float bottom = -0.12f, top = WallHeight, stripe = 0.1f, lift = 0.002f;
             for (int y = 0; y < level.Height; y++)
             {
                 for (int x = 0; x < level.Width; x++)
@@ -149,6 +171,13 @@ namespace Lockstep.View
                     if (!IsWall(x, y + 1)) kit.Quad(0, b0, t0, t1, b1); // south (-z)
                     if (!IsWall(x + 1, y)) kit.Quad(0, b1, t1, t2, b2); // east (+x)
                     if (!IsWall(x - 1, y)) kit.Quad(0, b3, t3, t0, b0); // west (-x)
+
+                    // Hazard stripes along the top edge, where the wall meets the floor robots use.
+                    float h2 = top + lift, e = 0.5f - stripe;
+                    if (IsWorkFloor(x, y - 1)) kit.Quad(2, V(-0.5f, h2, e), V(-0.5f, h2, 0.5f), V(0.5f, h2, 0.5f), V(0.5f, h2, e));
+                    if (IsWorkFloor(x, y + 1)) kit.Quad(2, V(-0.5f, h2, -0.5f), V(-0.5f, h2, -e), V(0.5f, h2, -e), V(0.5f, h2, -0.5f));
+                    if (IsWorkFloor(x + 1, y)) kit.Quad(2, V(e, h2, -0.5f), V(e, h2, 0.5f), V(0.5f, h2, 0.5f), V(0.5f, h2, -0.5f));
+                    if (IsWorkFloor(x - 1, y)) kit.Quad(2, V(-0.5f, h2, -0.5f), V(-0.5f, h2, 0.5f), V(-e, h2, 0.5f), V(-e, h2, -0.5f));
                 }
             }
 
@@ -156,13 +185,89 @@ namespace Lockstep.View
             var walls = new GameObject("Walls");
             walls.transform.SetParent(transform, false);
             walls.AddComponent<MeshFilter>().sharedMesh = wallMesh;
-            walls.AddComponent<MeshRenderer>().sharedMaterials = new[] { art.WallSide, art.WallTop };
+            walls.AddComponent<MeshRenderer>().sharedMaterials = new[] { art.WallSide, art.WallTop, art.Hazard };
+        }
+
+        /// <summary>
+        /// Dresses the board as part of a factory: concrete floor, a hazard band round the plinth,
+        /// painted walkway lines, a pipe rack and columns behind (north of) the board, pallets and
+        /// drums at the ends, bollards at the front corners. Nothing sits on the board or in front
+        /// of it, so the camera always has a clear view. Placement is fixed, not random.
+        /// </summary>
+        void BuildEnvironment(Vector3 centre)
+        {
+            const float floorY = -0.5f, plinthTop = -0.12f;
+            float hw = (level.Width + 0.5f) / 2f, hd = (level.Height + 0.5f) / 2f;
+            float x0 = centre.x - hw, x1 = centre.x + hw, z0 = centre.z - hd, z1 = centre.z + hd;
+
+            Spawn(art.FactoryFloor, new Vector3(centre.x, floorY, centre.z), "Factory Floor");
+
+            // Submeshes: hazard, walkway paint, steel, pipe, copper pipe.
+            var kit = new MeshKit(5);
+            Frame(kit, 0, x0, z0, x1, z1, 0.22f, plinthTop + 0.003f);
+            const float walk = 0.7f;
+            Frame(kit, 1, x0 - walk, z0 - walk, x1 + walk, z1 + walk, 0.08f, floorY + 0.003f);
+
+            // Pipe rack along the back.
+            float zr = z1 + 1.4f, rx0 = x0 - 1.8f, rx1 = x1 + 1.8f;
+            const float rackTop = floorY + 1.6f;
+            for (float x = rx0; x <= rx1 + 0.01f; x += Mathf.Max(1.5f, (rx1 - rx0) / Mathf.Ceil((rx1 - rx0) / 2.6f)))
+            {
+                kit.Box(2, new Vector3(x, (floorY + rackTop) / 2f, zr), new Vector3(0.1f, rackTop - floorY, 0.1f));
+                kit.Box(2, new Vector3(x, rackTop - 0.03f, zr), new Vector3(0.12f, 0.06f, 0.75f));
+            }
+            foreach (var (dz, r, sub) in new[] { (-0.22f, 0.1f, 3), (0.04f, 0.07f, 4), (0.24f, 0.08f, 3) })
+            {
+                kit.Transform = Matrix4x4.TRS(new Vector3(rx0 - 0.3f, rackTop + r, zr + dz), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
+                kit.Cylinder(sub, Vector3.zero, r, rx1 - rx0 + 0.6f, 12);
+            }
+            kit.Transform = Matrix4x4.identity;
+
+            envMesh = kit.Build("Factory");
+            var env = new GameObject("Factory Dressing");
+            env.transform.SetParent(transform, false);
+            env.AddComponent<MeshFilter>().sharedMesh = envMesh;
+            Material[] pipes = art.Pipes.Length >= 2 ? art.Pipes : new[] { art.Steel, art.Steel };
+            env.AddComponent<MeshRenderer>().sharedMaterials = new[] { art.Hazard, art.Walkway, art.Steel, pipes[0], pipes[1] };
+
+            Prop(art.Column, x0 - 1.15f, z1 + 0.95f, 0f);
+            Prop(art.Column, x1 + 1.15f, z1 + 0.95f, 0f);
+            Prop(art.Pallet, x0 - 1.1f, centre.z - 0.15f, 8f);
+            if (level.Height > 3) Prop(art.Pallet, x0 - 1.15f, centre.z + 1.05f, -5f);
+            if (art.Barrels.Length > 0)
+            {
+                Prop(art.Barrels[0], x1 + 0.85f, centre.z + 0.4f, 0f);
+                Prop(art.Barrels[art.Barrels.Length - 1], x1 + 1.35f, centre.z - 0.05f, 40f);
+                Prop(art.Barrels[0], x1 + 0.9f, centre.z - 0.5f, 80f);
+            }
+            Prop(art.Bollard, x0 - 0.35f, z0 - 0.35f, 0f);
+            Prop(art.Bollard, x1 + 0.35f, z0 - 0.35f, 0f);
+        }
+
+        void Prop(GameObject prefab, float x, float z, float yaw)
+        {
+            if (prefab == null) return;
+            GameObject go = Spawn(prefab, new Vector3(x, -0.5f, z), prefab.name);
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        }
+
+        /// <summary>A flat rectangular frame of <paramref name="width"/> just inside the given bounds.</summary>
+        static void Frame(MeshKit kit, int sub, float x0, float z0, float x1, float z1, float width, float y)
+        {
+            void Strip(float ax, float az, float bx, float bz) =>
+                kit.Quad(sub, new Vector3(ax, y, az), new Vector3(ax, y, bz), new Vector3(bx, y, bz), new Vector3(bx, y, az));
+            Strip(x0, z0, x1, z0 + width);
+            Strip(x0, z1 - width, x1, z1);
+            Strip(x0, z0 + width, x0 + width, z1 - width);
+            Strip(x1 - width, z0 + width, x1, z1 - width);
         }
 
         public void Clear()
         {
             if (wallMesh != null) Destroy(wallMesh);
+            if (envMesh != null) Destroy(envMesh);
             wallMesh = null;
+            envMesh = null;
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
             crates.Clear();
             cratePlaces.Clear();
@@ -256,7 +361,7 @@ namespace Lockstep.View
                 robot.SetPaint(paint);
                 robot.SetVisor(visor);
 
-                labels.Add(new WorldLabel { Key = "robot" + r, World = robot.transform.position + Vector3.up * 1.15f, Text = (r + 1).ToString(), Kind = "robot", Color = art.RobotColor(r) });
+                labels.Add(new WorldLabel { Key = "robot" + r, World = robot.transform.position + Vector3.up * BadgeHeight, Text = (r + 1).ToString(), Kind = "robot", Color = art.RobotColor(r) });
             }
 
             RenderCrates(pb, deltaTime, snap);
@@ -300,7 +405,7 @@ namespace Lockstep.View
 
                 Vector3 target;
                 if (c.Place == CratePlace.Carried && c.Carrier >= 0) target = robots[c.Carrier].CarryPosition;
-                else if (c.Place == CratePlace.Input) target = Cell(c.Pos, 0.04f);
+                else if (c.Place == CratePlace.Input) target = Cell(c.Pos, 0.05f); // on the conveyor belt
                 else target = Cell(c.Pos);
 
                 // A crate riding on a robot sticks to it; changes of place (grab, drop) glide.

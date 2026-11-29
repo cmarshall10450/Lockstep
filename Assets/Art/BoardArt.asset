@@ -18,6 +18,19 @@ MonoBehaviour:
   InputPad: {fileID: 2087496208495737927, guid: c6ec2640432cde9438c9a8ed6f585047, type: 3}
   OutputPad: {fileID: 1071527100999152712, guid: 8e01c31b9ccfe2e498aac89c79b23724, type: 3}
   Plinth: {fileID: 2939795197421702712, guid: 23b4163afc35f84428b2cc823a80c674, type: 3}
+  FactoryFloor: {fileID: 4198801219080210763, guid: 44b30d90fe4880042b0c258032ab72c8, type: 3}
+  Column: {fileID: 4541280009608507605, guid: 8cfbec57458718445a371cdfc62f1239, type: 3}
+  Pallet: {fileID: 1896069931521950310, guid: 1346224eab442e54e9ae605a116457e0, type: 3}
+  Bollard: {fileID: 3738535924071911392, guid: 473b36c0ff1a45748a90b5d8481d5ea7, type: 3}
+  Barrels:
+  - {fileID: 4590619324237668260, guid: 9f9fb9b19d19daf4699a8637f8cf5936, type: 3}
+  - {fileID: 1812886206489725339, guid: c36c3fdeb1156d94bab8c5b7b2807083, type: 3}
+  Hazard: {fileID: 2100000, guid: 65f0b87c23769b74783890e2d5c53d19, type: 2}
+  Walkway: {fileID: 2100000, guid: 5200d7063def6df4cbfbdc973fe65bcf, type: 2}
+  Steel: {fileID: 2100000, guid: 2d3384f5edc65f74689cd08b5867a3d2, type: 2}
+  Pipes:
+  - {fileID: 2100000, guid: f5fb3aaf7f46ac941bfa60c76a21e0b0, type: 2}
+  - {fileID: 2100000, guid: 7c348773284c6624ba1b35f7e64e233c, type: 2}
   Robot: {fileID: 4472833650567931838, guid: 8fac50b6779d5fa47b7c8a8da9bc5423, type: 3}
   Crate: {fileID: 5815399698195664396, guid: d2b8a888194d41f4bbb423b5e1dc9334, type: 3}
   FailMarker: {fileID: 8661326404512052829, guid: 8b60db2c71cccb2479e52a37e61c618e, type: 3}

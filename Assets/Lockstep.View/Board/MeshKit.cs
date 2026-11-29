@@ -15,6 +15,12 @@ namespace Lockstep.View
         readonly List<Vector2> uvs = new List<Vector2>();
         readonly List<int>[] triangles;
 
+        /// <summary>
+        /// Applied to every part added from now on. Set it to lay a cylinder on its side or to
+        /// place a part; UVs are worked out after it, so textures stay in world scale.
+        /// </summary>
+        public Matrix4x4 Transform = Matrix4x4.identity;
+
         public MeshKit(int submeshes)
         {
             triangles = new List<int>[submeshes];
@@ -24,19 +30,38 @@ namespace Lockstep.View
         /// <summary>A quad given clockwise as seen from outside (Unity's front-face winding).</summary>
         public void Quad(int sub, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
+            a = Transform.MultiplyPoint3x4(a);
+            b = Transform.MultiplyPoint3x4(b);
+            c = Transform.MultiplyPoint3x4(c);
+            d = Transform.MultiplyPoint3x4(d);
             Vector3 n = Vector3.Cross(b - a, c - a).normalized;
+            AddQuad(sub, a, b, c, d, n, Planar(a, n), Planar(b, n), Planar(c, n), Planar(d, n));
+        }
+
+        /// <summary>A quad with its own UVs, e.g. stripes running along an edge.</summary>
+        public void QuadUV(int sub, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
+        {
+            a = Transform.MultiplyPoint3x4(a);
+            b = Transform.MultiplyPoint3x4(b);
+            c = Transform.MultiplyPoint3x4(c);
+            d = Transform.MultiplyPoint3x4(d);
+            AddQuad(sub, a, b, c, d, Vector3.Cross(b - a, c - a).normalized, ua, ub, uc, ud);
+        }
+
+        void AddQuad(int sub, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
+        {
             int i = vertices.Count;
-            foreach (Vector3 v in new[] { a, b, c, d })
-            {
-                vertices.Add(v);
-                normals.Add(n);
-                uvs.Add(Planar(v, n));
-            }
+            vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
+            normals.Add(n); normals.Add(n); normals.Add(n); normals.Add(n);
+            uvs.Add(ua); uvs.Add(ub); uvs.Add(uc); uvs.Add(ud);
             triangles[sub].AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
         }
 
         void Tri(int sub, Vector3 a, Vector3 b, Vector3 c)
         {
+            a = Transform.MultiplyPoint3x4(a);
+            b = Transform.MultiplyPoint3x4(b);
+            c = Transform.MultiplyPoint3x4(c);
             Vector3 n = Vector3.Cross(b - a, c - a).normalized;
             int i = vertices.Count;
             foreach (Vector3 v in new[] { a, b, c })

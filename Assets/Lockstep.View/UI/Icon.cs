@@ -6,7 +6,7 @@ namespace Lockstep.View
     /// <summary>Playback icons drawn with Painter2D, in the element's current text colour.</summary>
     public sealed class Icon : VisualElement
     {
-        public enum Shape { Play, Pause, StepForward, StepBack, Rewind }
+        public enum Shape { Play, Pause, StepForward, StepBack, Rewind, Gear }
 
         Shape shape;
 
@@ -57,7 +57,31 @@ namespace Lockstep.View
                     Triangle(p, P(0.58f, 0.16f), P(0.27f, 0.5f), P(0.58f, 0.84f));
                     Triangle(p, P(0.90f, 0.16f), P(0.59f, 0.5f), P(0.90f, 0.84f));
                     break;
+                case Shape.Gear:
+                    Gear(p, P(0.5f, 0.5f), s);
+                    break;
             }
+        }
+
+        /// <summary>Eight teeth round a ring, with a hole in the middle (odd-even fill).</summary>
+        static void Gear(Painter2D p, Vector2 c, float s)
+        {
+            const int teeth = 8;
+            float outer = s * 0.48f, inner = s * 0.36f, hole = s * 0.15f;
+            p.BeginPath();
+            for (int i = 0; i < teeth * 4; i++)
+            {
+                // Each tooth: two points out on the tip, two back on the root.
+                float a = (i / 4 + (i % 4) * 0.25f - 0.125f) * Mathf.PI * 2f / teeth;
+                float r = (i % 4 == 1 || i % 4 == 2) ? outer : inner;
+                var pt = c + new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+                if (i == 0) p.MoveTo(pt); else p.LineTo(pt);
+            }
+            p.ClosePath();
+            p.MoveTo(c + new Vector2(hole, 0f));
+            p.Arc(c, hole, 0f, 360f);
+            p.ClosePath();
+            p.Fill(FillRule.OddEven);
         }
 
         static void Triangle(Painter2D p, Vector2 a, Vector2 b, Vector2 c)

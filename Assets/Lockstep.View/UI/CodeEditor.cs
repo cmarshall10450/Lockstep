@@ -98,6 +98,23 @@ namespace Lockstep.View
             schedule.Execute(Relayout);
         }
 
+        /// <summary>Editor text size in UI pixels (before the panel's screen scaling).</summary>
+        public void SetFontSize(int size)
+        {
+            input.style.fontSize = size;
+            // The field's own (transparent) text element has a font size from its USS class, so
+            // it must get the size directly, or the caret drifts away from the coloured text.
+            if (textElement != null) textElement.style.fontSize = size;
+            coloured.style.fontSize = size;
+            foreach (Label number in lineNumbers) number.style.fontSize = Mathf.Max(9, size - 2);
+            gutterFontSize = Mathf.Max(9, size - 2);
+            gutter.style.width = 26 + size;
+            // Line height and character width change with the font; re-measure once laid out again.
+            schedule.Execute(Relayout);
+        }
+
+        int gutterFontSize = 13;
+
         public void SetText(string text, LevelDef forLevel)
         {
             level = forLevel;
@@ -201,6 +218,7 @@ namespace Lockstep.View
             {
                 var number = new Label((lineNumbers.Count + 1).ToString()) { pickingMode = PickingMode.Ignore };
                 number.AddToClassList("code-line-number");
+                number.style.fontSize = gutterFontSize;
                 gutter.Add(number);
                 lineNumbers.Add(number);
             }

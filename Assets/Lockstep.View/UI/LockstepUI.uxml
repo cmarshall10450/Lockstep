@@ -3,7 +3,10 @@
   <ui:VisualElement name="root" class="root" picking-mode="Ignore">
     <ui:VisualElement name="labelsLayer" class="labels-layer" picking-mode="Ignore" />
 
-    <ui:VisualElement name="sidePanel" class="side-panel">
+    <!-- Where the fitted board goes: right of the level card, above the timeline. -->
+    <ui:VisualElement name="boardSpace" class="board-space" picking-mode="Ignore" />
+
+    <ui:VisualElement name="levelCard" class="level-card">
       <ui:VisualElement class="level-header">
         <ui:Button name="prevLevel" class="icon-button level-arrow" text="&lt;" tooltip="Previous level" />
         <ui:VisualElement class="level-title-block">
@@ -11,15 +14,16 @@
           <ui:Label name="levelTitle" class="level-title" text="Delivery" />
         </ui:VisualElement>
         <ui:Button name="nextLevel" class="icon-button level-arrow" text="&gt;" tooltip="Next level" />
+        <ui:Button name="settingsButton" class="icon-button settings-button" tooltip="Settings" />
       </ui:VisualElement>
 
       <ui:Label name="levelBrief" class="level-brief" />
       <ui:VisualElement name="opChips" class="op-chips" />
 
-      <ui:VisualElement name="robotTabs" class="robot-tabs" />
-      <ui:VisualElement name="codeEditorHost" class="code-editor-host" />
+      <ui:Label class="card-heading" text="ROBOTS  ·  click one to edit its code" />
+      <ui:VisualElement name="robotChips" class="robot-chips" />
 
-      <ui:ScrollView name="diagnostics" class="diagnostics" />
+      <ui:VisualElement name="notices" class="notices" />
 
       <ui:VisualElement class="case-row">
         <ui:Label text="Test case" class="case-label" />
@@ -30,45 +34,73 @@
         <ui:Button name="runButton" class="action-button action-button--run" text="Run" tooltip="Simulate this test case (Ctrl+Enter)" />
         <ui:Button name="submitButton" class="action-button action-button--submit" text="Submit" tooltip="Run every case plus a hidden one and score the solution" />
       </ui:VisualElement>
-      <ui:Label class="shortcut-hint" text="Ctrl+Enter run   ·   Space play / pause   ·   ← → step" />
     </ui:VisualElement>
 
-    <ui:VisualElement name="boardArea" class="board-area" picking-mode="Ignore">
-      <ui:VisualElement class="board-top" picking-mode="Ignore">
-        <ui:Label name="outcome" class="outcome outcome--hidden" picking-mode="Ignore" />
-        <ui:VisualElement name="statusPanel" class="status-panel" picking-mode="Ignore">
-          <ui:VisualElement name="robotStatus" class="robot-status" picking-mode="Ignore" />
-          <ui:Label name="syncStatus" class="sync-status" picking-mode="Ignore" />
-        </ui:VisualElement>
+    <ui:VisualElement class="board-top" picking-mode="Ignore">
+      <ui:Label name="outcome" class="outcome outcome--hidden" picking-mode="Ignore" />
+      <ui:VisualElement name="statusPanel" class="status-panel">
+        <ui:VisualElement name="robotStatus" class="robot-status" />
+        <ui:Label name="syncStatus" class="sync-status" picking-mode="Ignore" />
       </ui:VisualElement>
+    </ui:VisualElement>
 
-      <ui:VisualElement name="boardSpace" class="board-space" picking-mode="Ignore" />
+    <ui:VisualElement name="windowsLayer" class="windows-layer" picking-mode="Ignore" />
 
+    <ui:VisualElement class="bottom-bar" picking-mode="Ignore">
+      <ui:VisualElement class="camera-help" picking-mode="Ignore">
+        <ui:Label class="camera-help__text" picking-mode="Ignore" text="Drag to pan  ·  right-drag to rotate  ·  wheel to zoom  ·  WASD / Q E  ·  F resets" />
+        <ui:Button name="resetView" class="text-button reset-view" text="Reset view" tooltip="Back to the whole board (F)" />
+      </ui:VisualElement>
       <ui:VisualElement name="timeline" class="timeline timeline--idle">
         <ui:VisualElement name="transport" class="transport" />
         <ui:Slider name="timelineSlider" class="timeline-slider" low-value="0" high-value="1" />
         <ui:Label name="tickLabel" class="tick-label" text="Tick 0 / 0" />
         <ui:VisualElement name="speedButtons" class="segmented speed-buttons" />
       </ui:VisualElement>
+    </ui:VisualElement>
 
-      <ui:VisualElement name="results" class="results results--hidden">
-        <ui:Label name="resultsTitle" class="results-title" />
-        <ui:VisualElement name="resultsCases" class="results-cases" />
-        <ui:VisualElement name="resultsScore" class="results-score">
-          <ui:VisualElement class="stat">
-            <ui:Label name="scoreCycles" class="stat-value" />
-            <ui:Label class="stat-name" text="cycles" />
-          </ui:VisualElement>
-          <ui:VisualElement class="stat">
-            <ui:Label name="scoreSize" class="stat-value" />
-            <ui:Label class="stat-name" text="instructions" />
-          </ui:VisualElement>
-          <ui:VisualElement class="stat">
-            <ui:Label name="scoreCrew" class="stat-value" />
-            <ui:Label class="stat-name" text="robots" />
-          </ui:VisualElement>
+    <ui:VisualElement name="results" class="results results--hidden">
+      <ui:Label name="resultsTitle" class="results-title" />
+      <ui:VisualElement name="resultsCases" class="results-cases" />
+      <ui:VisualElement name="resultsScore" class="results-score">
+        <ui:VisualElement class="stat">
+          <ui:Label name="scoreCycles" class="stat-value" />
+          <ui:Label class="stat-name" text="cycles" />
         </ui:VisualElement>
-        <ui:Button name="resultsClose" class="text-button" text="Close" />
+        <ui:VisualElement class="stat">
+          <ui:Label name="scoreSize" class="stat-value" />
+          <ui:Label class="stat-name" text="instructions" />
+        </ui:VisualElement>
+        <ui:VisualElement class="stat">
+          <ui:Label name="scoreCrew" class="stat-value" />
+          <ui:Label class="stat-name" text="robots" />
+        </ui:VisualElement>
+      </ui:VisualElement>
+      <ui:Button name="resultsClose" class="text-button" text="Close" />
+    </ui:VisualElement>
+
+    <ui:VisualElement name="settings" class="modal modal--hidden">
+      <ui:VisualElement class="settings-card">
+        <ui:VisualElement class="settings-header">
+          <ui:Label class="settings-title" text="Settings" />
+          <ui:Button name="settingsClose" class="icon-button" text="X" tooltip="Close (Esc)" />
+        </ui:VisualElement>
+
+        <ui:Label class="settings-heading" text="DISPLAY" />
+        <ui:VisualElement name="displayModes" class="segmented settings-row" />
+
+        <ui:Label class="settings-heading" text="RESOLUTION" />
+        <ui:ScrollView name="resolutionList" class="resolution-list" />
+        <ui:Label name="resolutionNote" class="settings-note" />
+
+        <ui:Label class="settings-heading" text="EDITOR FONT SIZE" />
+        <ui:VisualElement class="font-row">
+          <ui:Button name="fontSmaller" class="icon-button" text="-" tooltip="Smaller" />
+          <ui:Label name="fontSizeValue" class="font-size-value" />
+          <ui:Button name="fontLarger" class="icon-button" text="+" tooltip="Larger" />
+          <ui:Button name="fontReset" class="text-button font-reset" text="Default" />
+        </ui:VisualElement>
+        <ui:Label name="fontPreview" class="font-preview" text="loop: MOVE E   ; preview" />
       </ui:VisualElement>
     </ui:VisualElement>
   </ui:VisualElement>

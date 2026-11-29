@@ -18,6 +18,20 @@ namespace Lockstep.View
         public GameObject OutputPad;
         public GameObject Plinth;
 
+        [Header("Factory around the board")]
+        public GameObject FactoryFloor;
+        public GameObject Column;
+        public GameObject Pallet;
+        public GameObject Bollard;
+        public GameObject[] Barrels = new GameObject[0];
+        [Tooltip("Hazard stripes along wall edges and round the plinth.")]
+        public Material Hazard;
+        [Tooltip("Painted walkway lines on the factory floor.")]
+        public Material Walkway;
+        [Tooltip("Pipe-rack supports.")]
+        public Material Steel;
+        public Material[] Pipes = new Material[0];
+
         [Header("Pieces")]
         public RobotView Robot;
         public GameObject Crate;

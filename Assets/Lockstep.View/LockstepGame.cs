@@ -34,14 +34,15 @@ namespace Lockstep.View
         List<LevelLibrary.Entry> levels = new List<LevelLibrary.Entry>();
         int levelIndex;
         SolutionStore store;
+        GameSettings settings;
         Solution solution;
         PlaybackController playback;
         CompiledSolution liveCompile;
         BoardView board;
         BoardCamera boardCamera;
         GameUI ui;
+        BoardInput input;
 
-        int robotTab;
         int caseIndex;
         int speedIndex = 1;
         bool codeChanged;
@@ -61,8 +62,14 @@ namespace Lockstep.View
             board = new GameObject("Board").AddComponent<BoardView>();
             board.Init(Art);
 
+            settings = GameSettings.Load();
+            if (settings.HasResolution) settings.ApplyDisplay();
+
             Font uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             ui = new GameUI(Document.rootVisualElement, Art, uiFont, MonospaceFont());
+            ui.BindSettings(settings);
+            input = new BoardInput(boardCamera, board, ui);
+            input.RobotClicked += ui.OpenRobot;
             Hook();
             ui.SelectSpeed(speedIndex);
 
@@ -79,7 +86,7 @@ namespace Lockstep.View
             ui.NextLevel += () => { if (levelIndex < levels.Count - 1) LoadLevel(levelIndex + 1); };
             ui.Run += Run;
             ui.Submit += Submit;
-            ui.RobotSelected += SelectRobot;
+            ui.ResetView += () => boardCamera.ResetView();
             ui.CaseSelected += i =>
             {
                 caseIndex = i;
@@ -93,6 +100,11 @@ namespace Lockstep.View
             ui.StepForward += () => playback?.StepForward();
             ui.PlayPause += PlayPause;
             ui.Scrubbed += t => { if (playback == null || !playback.HasRun) return; playback.Playing = false; playback.Seek(t); };
+            ui.SettingsChanged += () =>
+            {
+                settings.Save();
+                settings.ApplyDisplay();
+            };
         }
 
         // ---- per frame ----
@@ -114,14 +126,21 @@ namespace Lockstep.View
             lastTime = playback.Time;
 
             board.Render(playback, Time.deltaTime, snap);
-            boardCamera.Frame(board.WorldBounds, ui.BoardScreenRect, Time.unscaledDeltaTime, false);
+            input.Update(Time.unscaledDeltaTime);
+            boardCamera.Update(board.WorldBounds, ui.BoardScreenRect, Time.unscaledDeltaTime, false);
             ui.SyncWorldLabels(board.Labels, boardCamera.Camera);
             ShowPlayback();
         }
 
         void HandleKeys()
         {
-            if (ui == null || ui.Editor.HasFocus || playback == null) return;
+            if (ui == null) return;
+            if (ui.SettingsOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) ui.CloseSettings();
+                return;
+            }
+            if (ui.IsTyping || playback == null) return;
             if (Input.GetKeyDown(KeyCode.Space)) PlayPause();
             else if (Input.GetKeyDown(KeyCode.RightArrow)) playback.StepForward();
             else if (Input.GetKeyDown(KeyCode.LeftArrow)) playback.StepBack();
@@ -141,12 +160,9 @@ namespace Lockstep.View
                 lines[r] = playback.RobotLine(r);
                 status[r] = hasRun ? playback.DescribeRobot(r) : "ready";
             }
-            ui.ShowRobotLines(hasRun ? lines : null);
+            // Once the code has changed the recorded run's line numbers no longer match it.
+            ui.ShowRobotLines(hasRun && !codeChanged ? lines : null);
             ui.ShowStatus(status, hasRun ? playback.DescribeSync() : "");
-
-            Color band = Art.RobotColor(robotTab);
-            band.a = 0.22f;
-            ui.Editor.SetRunningLine(hasRun && !codeChanged ? lines[robotTab] : 0, band);
 
             string outcome = hasRun ? playback.OutcomeText() : "";
             ui.ShowOutcome(outcome, hasRun && playback.Sim.Status == SimStatus.Won);
@@ -158,7 +174,6 @@ namespace Lockstep.View
         {
             SaveCode();
             levelIndex = index;
-            robotTab = 0;
             caseIndex = 0;
             codeChanged = false;
             notice = "";
@@ -171,33 +186,25 @@ namespace Lockstep.View
                 playback = null;
                 solution = null;
                 board.Clear();
-                ui.ShowDiagnostics(null, 0, entry.Error);
+                ui.ShowDiagnostics(null, entry.Error);
                 return;
             }
 
             solution = store.Load(entry.Level);
             playback = new PlaybackController(entry.Level);
             board.Build(entry.Level);
-            boardCamera.Frame(board.WorldBounds, ui.BoardScreenRect, 0f, true);
+            boardCamera.ResetView();
+            boardCamera.Update(board.WorldBounds, ui.BoardScreenRect, 0f, true);
             ui.SelectCase(caseIndex);
             ui.SetRunStale(false);
-            SelectRobot(0);
+            for (int r = 0; r < entry.Level.RobotCount; r++) ui.SetCode(r, solution.Sources[r], entry.Level);
             CompileLive();
         }
 
-        void SelectRobot(int robot)
+        void OnCodeChanged(int robot, string text)
         {
-            if (solution == null) return;
-            robotTab = Mathf.Clamp(robot, 0, CurrentLevel.RobotCount - 1);
-            ui.SelectRobot(robotTab);
-            ui.Editor.SetText(solution.Sources[robotTab], CurrentLevel);
-            ShowDiagnostics();
-        }
-
-        void OnCodeChanged(string text)
-        {
-            if (solution == null) return;
-            solution.Sources[robotTab] = text;
+            if (solution == null || robot >= solution.Sources.Count) return;
+            solution.Sources[robot] = text;
             if (playback.HasRun && !codeChanged)
             {
                 codeChanged = true;
@@ -219,8 +226,7 @@ namespace Lockstep.View
         void ShowDiagnostics()
         {
             if (liveCompile == null || liveCompile.Programs.Length != CurrentLevel.RobotCount) return;
-            ui.ShowDiagnostics(liveCompile, robotTab, notice);
-            ui.Editor.SetDiagnostics(liveCompile.Programs[robotTab].Diagnostics);
+            ui.ShowDiagnostics(liveCompile, notice);
         }
 
         void SaveCode()
@@ -287,13 +293,19 @@ namespace Lockstep.View
             boardCamera = new BoardCamera(cam, Art.Background);
         }
 
-        static void SetUpLighting()
+        void SetUpLighting()
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.42f, 0.47f, 0.58f);
-            RenderSettings.ambientEquatorColor = new Color(0.27f, 0.28f, 0.31f);
-            RenderSettings.ambientGroundColor = new Color(0.10f, 0.10f, 0.11f);
-            RenderSettings.fog = false;
+            RenderSettings.ambientSkyColor = new Color(0.42f, 0.46f, 0.55f);
+            RenderSettings.ambientEquatorColor = new Color(0.28f, 0.27f, 0.27f);
+            RenderSettings.ambientGroundColor = new Color(0.10f, 0.10f, 0.10f);
+            // The factory floor fades into the background colour with distance from the camera,
+            // which sits 40 units back from the board.
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = Art.Background;
+            RenderSettings.fogStartDistance = 44f;
+            RenderSettings.fogEndDistance = 66f;
         }
 
         /// <summary>A monospace font from the OS, so code lines up. Nothing is bundled for it.</summary>

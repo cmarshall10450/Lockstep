@@ -46,28 +46,49 @@ namespace Lockstep.View.Editor
         sealed class Materials
         {
             public readonly Material Paint, Dark, Metal, Visor, CrateBody, CrateFrame, Floor, Wall, WallCap,
-                InputBase, OutputBase, GlowGreen, GlowBlue, GlowRed, Plinth;
+                InputBase, OutputBase, GlowGreen, GlowBlue, GlowRed, Plinth,
+                Hazard, Ground, Walkway, Steel, Pipe, PipeCopper, BarrelRed, BarrelBlue, Wood, Cardboard, Belt;
 
             public Materials()
             {
+                Texture2D tread = FactoryTextures.TreadPlate();
+                Texture2D panel = FactoryTextures.WallPanel();
+                Texture2D hazard = FactoryTextures.Hazard();
+                Texture2D concrete = FactoryTextures.Concrete();
+                // Planar UVs are in world units with tiles centred on whole numbers, so tile-sized
+                // textures are offset half a tile to put their edges on the tile edges.
+                var half = new Vector2(0.5f, 0.5f);
+
                 Paint = Lit("Paint", Color.white, 0.55f, 0.15f);
                 Dark = Lit("Dark", new Color(0.09f, 0.095f, 0.11f), 0.35f, 0f);
                 Metal = Lit("Metal", new Color(0.56f, 0.58f, 0.62f), 0.62f, 0.75f);
                 Visor = Lit("Visor", Color.black, 0.9f, 0f, new Color(0.55f, 1.6f, 2.2f));
                 CrateBody = Lit("CrateBody", Color.white, 0.25f, 0f);
                 CrateFrame = Lit("CrateFrame", new Color(0.27f, 0.2f, 0.13f), 0.2f, 0f);
-                Floor = Lit("Floor", new Color(0.46f, 0.47f, 0.48f), 0.22f, 0f);
-                Wall = Lit("Wall", new Color(0.075f, 0.085f, 0.105f), 0.2f, 0f);
-                WallCap = Lit("WallCap", new Color(0.13f, 0.145f, 0.17f), 0.3f, 0.1f);
+                Floor = Lit("Floor", new Color(0.92f, 0.94f, 0.97f), 0.42f, 0.55f, null, tread, Vector2.one, half);
+                Wall = Lit("Wall", Color.white, 0.32f, 0.35f, null, panel, Vector2.one, new Vector2(0.5f, 0.12f));
+                WallCap = Lit("WallCap", new Color(0.42f, 0.44f, 0.48f), 0.38f, 0.5f, null, tread, Vector2.one, half);
                 InputBase = Lit("InputBase", new Color(0.17f, 0.31f, 0.23f), 0.3f, 0f);
                 OutputBase = Lit("OutputBase", new Color(0.17f, 0.21f, 0.36f), 0.3f, 0f);
                 GlowGreen = Lit("GlowGreen", new Color(0.1f, 0.3f, 0.15f), 0.6f, 0f, new Color(0.35f, 2.2f, 0.8f));
                 GlowBlue = Lit("GlowBlue", new Color(0.1f, 0.15f, 0.35f), 0.6f, 0f, new Color(0.5f, 1.0f, 2.8f));
                 GlowRed = Lit("GlowRed", new Color(0.5f, 0.05f, 0.05f), 0.5f, 0f, new Color(2.6f, 0.22f, 0.15f));
-                Plinth = Lit("Plinth", new Color(0.055f, 0.06f, 0.075f), 0.15f, 0f);
+                Plinth = Lit("Plinth", new Color(0.55f, 0.55f, 0.56f), 0.15f, 0f, null, concrete, new Vector2(0.5f, 0.5f), Vector2.zero);
+                Hazard = Lit("Hazard", Color.white, 0.3f, 0.05f, null, hazard, Vector2.one, Vector2.zero);
+                Ground = Lit("Ground", Color.white, 0.18f, 0f, null, concrete, new Vector2(0.25f, 0.25f), Vector2.zero);
+                Walkway = Lit("Walkway", new Color(0.86f, 0.64f, 0.1f), 0.25f, 0f);
+                Steel = Lit("Steel", new Color(0.30f, 0.34f, 0.38f), 0.45f, 0.65f);
+                Pipe = Lit("Pipe", new Color(0.56f, 0.58f, 0.6f), 0.55f, 0.85f);
+                PipeCopper = Lit("PipeCopper", new Color(0.62f, 0.36f, 0.2f), 0.5f, 0.85f);
+                BarrelRed = Lit("BarrelRed", new Color(0.62f, 0.13f, 0.1f), 0.5f, 0.3f);
+                BarrelBlue = Lit("BarrelBlue", new Color(0.13f, 0.3f, 0.6f), 0.5f, 0.3f);
+                Wood = Lit("Wood", new Color(0.52f, 0.38f, 0.23f), 0.2f, 0f);
+                Cardboard = Lit("Cardboard", new Color(0.63f, 0.48f, 0.31f), 0.15f, 0f);
+                Belt = Lit("Belt", new Color(0.05f, 0.05f, 0.055f), 0.25f, 0f);
             }
 
-            static Material Lit(string name, Color color, float smoothness, float metallic, Color? emission = null)
+            static Material Lit(string name, Color color, float smoothness, float metallic, Color? emission = null,
+                Texture2D texture = null, Vector2 tiling = default, Vector2 offset = default)
             {
                 string path = MatDir + "/" + name + ".mat";
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -81,6 +102,9 @@ namespace Lockstep.View.Editor
                 mat.SetColor("_BaseColor", color);
                 mat.SetFloat("_Smoothness", smoothness);
                 mat.SetFloat("_Metallic", metallic);
+                mat.SetTexture("_BaseMap", texture);
+                mat.SetTextureScale("_BaseMap", texture != null ? tiling : Vector2.one);
+                mat.SetTextureOffset("_BaseMap", texture != null ? offset : Vector2.zero);
                 if (emission.HasValue)
                 {
                     mat.EnableKeyword("_EMISSION");
@@ -199,26 +223,45 @@ namespace Lockstep.View.Editor
             return k.Build("Floor");
         }
 
-        /// <summary>Input: slab, a gantry along the north edge with a green light. Submeshes base, metal, glow.</summary>
+        /// <summary>
+        /// Input: a short conveyor (belt, rollers, side rails) under a gantry with a green light, where
+        /// crates arrive. Submeshes base, metal, glow, belt. Crates sit on the belt at y = 0.05.
+        /// </summary>
         static Mesh InputPad()
         {
-            var k = new MeshKit(3);
+            var k = new MeshKit(4);
             k.Tapered(0, new Vector3(0f, -0.12f, 0f), new Vector2(0.98f, 0.98f), new Vector2(0.95f, 0.95f), 0.12f);
-            k.Box(2, new Vector3(0f, 0.006f, 0f), new Vector3(0.5f, 0.012f, 0.5f));
-            k.Box(0, new Vector3(0f, 0.012f, 0f), new Vector3(0.42f, 0.012f, 0.42f));
+            k.Box(3, new Vector3(0f, 0.032f, 0f), new Vector3(0.6f, 0.036f, 0.9f));
+            for (int i = -1; i <= 1; i++) k.Box(1, new Vector3(0f, 0.053f, i * 0.3f), new Vector3(0.58f, 0.008f, 0.025f));
+            foreach (float z in new[] { -0.45f, 0.45f })
+            {
+                k.Transform = Matrix4x4.TRS(new Vector3(-0.31f, 0.034f, z), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
+                k.Cylinder(1, Vector3.zero, 0.036f, 0.62f, 10);
+                k.Transform = Matrix4x4.identity;
+            }
             for (int side = -1; side <= 1; side += 2)
-                k.Box(1, new Vector3(side * 0.42f, 0.24f, 0.42f), new Vector3(0.07f, 0.48f, 0.07f));
-            k.Box(1, new Vector3(0f, 0.49f, 0.42f), new Vector3(0.92f, 0.07f, 0.08f));
-            k.Box(2, new Vector3(0f, 0.445f, 0.42f), new Vector3(0.6f, 0.025f, 0.04f));
+                k.Box(1, new Vector3(side * 0.34f, 0.06f, 0f), new Vector3(0.04f, 0.1f, 0.94f));
+            for (int side = -1; side <= 1; side += 2)
+                k.Box(1, new Vector3(side * 0.42f, 0.27f, 0.42f), new Vector3(0.07f, 0.54f, 0.07f));
+            k.Box(1, new Vector3(0f, 0.55f, 0.42f), new Vector3(0.92f, 0.08f, 0.09f));
+            k.Box(2, new Vector3(0f, 0.5f, 0.42f), new Vector3(0.6f, 0.025f, 0.04f));
             return k.Build("InputPad");
         }
 
-        /// <summary>Output: slab, a glowing blue ring and four bollards. Submeshes base, metal, glow.</summary>
+        /// <summary>
+        /// Output: a delivery bay with a hazard-striped border, a glowing blue ring and four bollards.
+        /// Submeshes base, metal, glow, hazard.
+        /// </summary>
         static Mesh OutputPad()
         {
-            var k = new MeshKit(3);
+            var k = new MeshKit(4);
             k.Tapered(0, new Vector3(0f, -0.12f, 0f), new Vector2(0.98f, 0.98f), new Vector2(0.95f, 0.95f), 0.12f);
-            const float r = 0.33f, w = 0.04f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                k.Box(3, new Vector3(0f, 0.004f, side * 0.43f), new Vector3(0.92f, 0.008f, 0.08f));
+                k.Box(3, new Vector3(side * 0.43f, 0.004f, 0f), new Vector3(0.08f, 0.008f, 0.78f));
+            }
+            const float r = 0.3f, w = 0.04f;
             for (int side = -1; side <= 1; side += 2)
             {
                 k.Box(2, new Vector3(0f, 0.008f, side * r), new Vector3(2 * r + w, 0.016f, w));
@@ -227,10 +270,70 @@ namespace Lockstep.View.Editor
             for (int sx = -1; sx <= 1; sx += 2)
             for (int sz = -1; sz <= 1; sz += 2)
             {
-                k.Cylinder(1, new Vector3(sx * 0.42f, 0f, sz * 0.42f), 0.04f, 0.16f, 8);
-                k.Cylinder(2, new Vector3(sx * 0.42f, 0.16f, sz * 0.42f), 0.035f, 0.025f, 8);
+                k.Cylinder(1, new Vector3(sx * 0.43f, 0f, sz * 0.43f), 0.04f, 0.16f, 8);
+                k.Cylinder(2, new Vector3(sx * 0.43f, 0.16f, sz * 0.43f), 0.035f, 0.025f, 8);
             }
             return k.Build("OutputPad");
+        }
+
+        // ---- factory props (around the board, never on it) ----
+
+        /// <summary>The factory floor the board stands on, origin on its surface. One submesh.</summary>
+        static Mesh FactoryFloor()
+        {
+            var k = new MeshKit(1);
+            const float s = 60f;
+            k.Quad(0, new Vector3(-s, 0f, -s), new Vector3(-s, 0f, s), new Vector3(s, 0f, s), new Vector3(s, 0f, -s));
+            return k.Build("FactoryFloor");
+        }
+
+        /// <summary>Oil drum: submeshes paint, dark (bands and lid).</summary>
+        static Mesh Barrel()
+        {
+            var k = new MeshKit(2);
+            k.Cylinder(0, Vector3.zero, 0.21f, 0.6f, 14);
+            foreach (float y in new[] { 0.12f, 0.45f }) k.Cylinder(1, new Vector3(0f, y, 0f), 0.217f, 0.035f, 14);
+            k.Cylinder(1, new Vector3(0f, 0.6f, 0f), 0.19f, 0.012f, 14);
+            k.Cylinder(1, new Vector3(0.09f, 0.612f, 0f), 0.025f, 0.02f, 8);
+            return k.Build("Barrel");
+        }
+
+        /// <summary>Pallet stacked with taped boxes: submeshes wood, cardboard, tape.</summary>
+        static Mesh Pallet()
+        {
+            var k = new MeshKit(3);
+            for (int i = -1; i <= 1; i++) k.Box(0, new Vector3(0f, 0.045f, i * 0.38f), new Vector3(0.9f, 0.07f, 0.1f));
+            for (int i = -2; i <= 2; i++) k.Box(0, new Vector3(i * 0.2f, 0.095f, 0f), new Vector3(0.14f, 0.025f, 0.9f));
+            var boxes = new[] { new Vector3(-0.21f, 0.108f, -0.21f), new Vector3(0.21f, 0.108f, -0.21f), new Vector3(-0.21f, 0.108f, 0.21f), new Vector3(0.21f, 0.108f, 0.21f), new Vector3(0.05f, 0.46f, 0.02f) };
+            foreach (Vector3 b in boxes)
+            {
+                float h = b.y > 0.3f ? 0.3f : 0.35f;
+                k.Box(1, b + new Vector3(0f, h / 2f, 0f), new Vector3(0.4f, h, 0.4f));
+                k.Box(2, b + new Vector3(0f, h + 0.002f, 0f), new Vector3(0.07f, 0.004f, 0.402f));
+            }
+            return k.Build("Pallet");
+        }
+
+        /// <summary>Steel I-beam column with a hazard-striped guard at its foot: submeshes steel, hazard.</summary>
+        static Mesh Column()
+        {
+            var k = new MeshKit(2);
+            const float h = 3.2f;
+            k.Box(0, new Vector3(0f, 0.02f, 0f), new Vector3(0.5f, 0.04f, 0.5f));
+            for (int side = -1; side <= 1; side += 2) k.Box(0, new Vector3(0f, h / 2f, side * 0.15f), new Vector3(0.36f, h, 0.05f));
+            k.Box(0, new Vector3(0f, h / 2f, 0f), new Vector3(0.05f, h, 0.26f));
+            k.Box(1, new Vector3(0f, 0.24f, 0f), new Vector3(0.42f, 0.44f, 0.42f));
+            return k.Build("Column");
+        }
+
+        /// <summary>Safety bollard: submeshes yellow, dark band.</summary>
+        static Mesh Bollard()
+        {
+            var k = new MeshKit(2);
+            k.Cylinder(0, Vector3.zero, 0.07f, 0.55f, 10);
+            k.Cylinder(1, new Vector3(0f, 0.38f, 0f), 0.073f, 0.06f, 10);
+            k.Cylinder(1, new Vector3(0f, 0.55f, 0f), 0.05f, 0.02f, 10);
+            return k.Build("Bollard");
         }
 
         /// <summary>The base the board stands on; scaled to the board's size. Top at y = -0.12.</summary>
@@ -312,10 +415,21 @@ namespace Lockstep.View.Editor
             art.WallTop = m.WallCap;
             if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Wall.prefab") != null) AssetDatabase.DeleteAsset(PrefabDir + "/Wall.prefab");
             if (AssetDatabase.LoadAssetAtPath<Mesh>(MeshDir + "/Wall.asset") != null) AssetDatabase.DeleteAsset(MeshDir + "/Wall.asset");
-            art.InputPad = Simple("InputPad", SaveMesh(InputPad()), m.InputBase, m.Metal, m.GlowGreen);
-            art.OutputPad = Simple("OutputPad", SaveMesh(OutputPad()), m.OutputBase, m.Metal, m.GlowBlue);
+            art.InputPad = Simple("InputPad", SaveMesh(InputPad()), m.InputBase, m.Metal, m.GlowGreen, m.Belt);
+            art.OutputPad = Simple("OutputPad", SaveMesh(OutputPad()), m.OutputBase, m.Metal, m.GlowBlue, m.Hazard);
             art.Plinth = Simple("Plinth", SaveMesh(Plinth()), m.Plinth);
             art.FailMarker = Simple("FailMarker", SaveMesh(FailMarker()), m.GlowRed);
+
+            art.Hazard = m.Hazard;
+            art.Walkway = m.Walkway;
+            art.Steel = m.Steel;
+            art.Pipes = new[] { m.Pipe, m.PipeCopper };
+            art.FactoryFloor = Simple("FactoryFloor", SaveMesh(FactoryFloor()), m.Ground);
+            Mesh barrel = SaveMesh(Barrel());
+            art.Barrels = new[] { Simple("BarrelRed", barrel, m.BarrelRed, m.Dark), Simple("BarrelBlue", barrel, m.BarrelBlue, m.Dark) };
+            art.Pallet = Simple("Pallet", SaveMesh(Pallet()), m.Wood, m.Cardboard, m.Walkway);
+            art.Column = Simple("Column", SaveMesh(Column()), m.Steel, m.Hazard);
+            art.Bollard = Simple("Bollard", SaveMesh(Bollard()), m.Walkway, m.Dark);
             EditorUtility.SetDirty(art);
             return art;
         }
@@ -355,8 +469,8 @@ namespace Lockstep.View.Editor
             sun.transform.rotation = Quaternion.Euler(55f, -38f, 0f);
             var light = sun.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color(1f, 0.95f, 0.88f);
-            light.intensity = 1.35f;
+            light.color = new Color(1f, 0.91f, 0.78f);
+            light.intensity = 1.5f;
             light.shadows = LightShadows.Soft;
             light.shadowStrength = 0.8f;
 
