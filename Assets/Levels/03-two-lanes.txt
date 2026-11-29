@@ -1,7 +1,7 @@
 id: 03-two-lanes
 title: Two Lanes
 brief: Two robots, two lanes. Both programs run at the same time, one instruction per tick each.
-allow: MOVE GRAB DROP JMP HALT
+allow: MOVE GRAB DROP JMP HALT REPEAT
 tests: 3
 tick-limit: 500
 

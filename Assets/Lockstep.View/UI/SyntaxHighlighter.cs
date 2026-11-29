@@ -42,6 +42,7 @@ namespace Lockstep.View
             Op op = default;
             bool knownOp = false;
             int arg = 0;
+            bool sensor = false; // JIF BLOCKED dir / JIF ON pad: one more argument before the label
             int i = 0;
             while (i < code.Length)
             {
@@ -68,7 +69,12 @@ namespace Lockstep.View
                 }
                 else
                 {
-                    color = knownOp ? ArgumentColor(op, arg, token) : Plain;
+                    if (knownOp && op == Op.Jif && arg == 0)
+                    {
+                        string body = token.TrimStart('!').ToUpperInvariant();
+                        sensor = body == "BLOCKED" || body == "ON";
+                    }
+                    color = knownOp ? ArgumentColor(op, arg, sensor) : Plain;
                     arg++;
                 }
                 Append(sb, token, color);
@@ -77,14 +83,15 @@ namespace Lockstep.View
             if (comment >= 0) Append(sb, line.Substring(comment), Comment);
         }
 
-        static string ArgumentColor(Op op, int index, string token)
+        static string ArgumentColor(Op op, int index, bool sensor)
         {
             switch (op)
             {
-                case Op.Move: return Direction;
-                case Op.Wait: return Number;
+                case Op.Move: return index == 0 ? Direction : Number;
+                case Op.Wait:
+                case Op.Repeat: return Number;
                 case Op.Jmp: return Label;
-                case Op.Jif: return index == 0 ? Condition : Label;
+                case Op.Jif: return index == 0 || (sensor && index == 1) ? Condition : Label;
                 case Op.Signal:
                 case Op.Await: return Channel;
                 case Op.Lock:

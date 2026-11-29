@@ -215,7 +215,44 @@ namespace Lockstep.View
                 evt.StopImmediatePropagation();
                 focusController?.IgnoreEvent(evt);
                 if (evt.keyCode == KeyCode.Tab && !evt.shiftKey) InsertAtCursor(Indent);
+                return;
             }
+            // Enter arrives as a key press and then as a '\n' character. We handle the key press
+            // and swallow the character, so the new line keeps the indentation.
+            if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter)
+            {
+                evt.StopImmediatePropagation();
+                focusController?.IgnoreEvent(evt);
+                InsertAtCursor("\n" + NextLineIndent());
+                return;
+            }
+            if (evt.character == '\n' || evt.character == '\r')
+            {
+                evt.StopImmediatePropagation();
+                focusController?.IgnoreEvent(evt);
+            }
+        }
+
+        /// <summary>The indentation of the line the cursor is on, one level deeper after a REPEAT.</summary>
+        string NextLineIndent()
+        {
+            string value = input.value;
+            int cursor = Mathf.Clamp(Mathf.Min(input.cursorIndex, input.selectIndex), 0, value.Length);
+            int start = cursor > 0 ? value.LastIndexOf('\n', cursor - 1) + 1 : 0;
+            int end = start;
+            while (end < cursor && value[end] == ' ') end++;
+            string indent = value.Substring(start, end - start);
+
+            string code = value.Substring(end, cursor - end);
+            int comment = code.IndexOf(';');
+            if (comment >= 0) code = code.Substring(0, comment);
+            foreach (string word in code.Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (word.EndsWith(":")) continue; // a label before the op
+                if (word.Equals("REPEAT", System.StringComparison.OrdinalIgnoreCase)) indent += Indent;
+                break;
+            }
+            return indent;
         }
 
         void OnNavigation(NavigationMoveEvent evt)

@@ -1,7 +1,7 @@
 id: 05-handoff
 title: Handoff
 brief: Robot 1 can't reach Z and robot 2 can't reach A. Meet in the middle.
-allow: MOVE GRAB DROP JMP WAIT HALT
+allow: MOVE GRAB DROP JMP WAIT HALT REPEAT
 tests: 3
 tick-limit: 500
 

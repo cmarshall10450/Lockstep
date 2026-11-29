@@ -1,19 +1,16 @@
 @1
-loop:
+REPEAT
   MOVE N
   GRAB
   MOVE S
   JIF >5 big
-  MOVE W
-  MOVE W
+  MOVE W 2
   DROP
-  MOVE E
-  MOVE E
-  JMP loop
+  MOVE E 2
+  JMP next
 big:
-  MOVE E
-  MOVE E
+  MOVE E 2
   DROP
-  MOVE W
-  MOVE W
-  JMP loop
+  MOVE W 2
+next:
+END

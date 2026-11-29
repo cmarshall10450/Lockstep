@@ -117,6 +117,7 @@ namespace Lockstep.Sim
             return -1;
         }
 
-        public bool IsAllowed(Op op) => Allowed == null || Allowed.Contains(op);
+        /// <summary>END is allowed wherever REPEAT is.</summary>
+        public bool IsAllowed(Op op) => Allowed == null || Allowed.Contains(op == Op.End ? Op.Repeat : op);
     }
 }

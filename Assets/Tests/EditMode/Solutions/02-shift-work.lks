@@ -1,14 +1,8 @@
 @1
 MOVE W
-loop:
+REPEAT 6
   GRAB
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
+  MOVE E 4
   DROP
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
-  JMP loop
+  MOVE W 4
+END

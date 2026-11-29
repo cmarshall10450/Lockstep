@@ -2,6 +2,7 @@ id: 01-delivery
 title: Delivery
 brief: Carry the crate from input A to output Z.
 brief: GRAB picks up whatever is on your tile. DROP puts it down.
+brief: MOVE E 4 drives four tiles east, one tile per tick.
 allow: MOVE GRAB DROP
 tests: 1
 tick-limit: 200

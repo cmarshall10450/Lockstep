@@ -4,7 +4,7 @@ A puzzle game about concurrency. You program a small crew of robots on a factory
 
 So far the repo has:
 - **The simulation:** the language, the tick engine, nine levels and a test suite, in plain C# with no Unity dependency.
-- **The Unity game:** a 3D orthographic factory floor with modelled robots (URP) and a movable camera; each robot's code in its own floating UI Toolkit editor window (syntax colours, error squiggles, running-line marker); play/step/scrub controls; and a settings panel for resolution, display mode and editor font size.
+- **The Unity game:** a 3D orthographic factory floor with modelled robots (URP) and a movable camera; each robot's code in its own floating UI Toolkit editor window (syntax colours, error squiggles, running-line marker, auto-indent); play/step/scrub controls; and a settings panel for resolution, display mode and editor font size.
 
 ## Layout
 
@@ -74,7 +74,7 @@ Run the tests under **Window → General → Test Runner → EditMode**. These a
 
 ### Art
 
-The robots, crates, tiles, conveyors and factory props are low-poly meshes modelled in code by `ArtBuilder` (`Assets/Lockstep.View/Editor`), and `FactoryTextures` paints the textures (tread plate, wall panels, hazard stripes, concrete) procedurally. After changing either, run **Lockstep ▸ Rebuild Art**: it regenerates `Assets/Art`, `Resources/LockstepGame.prefab` and `Scenes/Main.unity`, updating existing assets in place so references survive. Robot and crate colours are on `Assets/Art/BoardArt.asset`. Walls and the factory dressing around the board (hazard band, walkway lines, pipe rack) aren't prefabs: `BoardView` builds them per level, the walls as one merged mesh so neighbouring blocks don't show seams. Props sit behind and beside the board, never in front, so the default view stays clear.
+The robots, crates, tiles, conveyors and factory props are low-poly meshes modelled in code by `ArtBuilder` (`Assets/Lockstep.View/Editor`), and `FactoryTextures` paints the textures (tread plate, wall panels, hazard stripes, concrete) procedurally, with matching normal maps; box edges are bevelled so nothing is razor-sharp. After changing either, run **Lockstep ▸ Rebuild Art**: it regenerates `Assets/Art`, `Resources/LockstepGame.prefab` and `Scenes/Main.unity`, updating existing assets in place so references survive. Robot and crate colours are on `Assets/Art/BoardArt.asset`. Walls and the factory dressing around the board (hazard band, walkway lines, pipe rack) aren't prefabs: `BoardView` builds them per level, the walls as one merged mesh so neighbouring blocks don't show seams. Props sit behind and beside the board, never in front, so the default view stays clear.
 
 The UI has no default Unity theme (`LockstepTheme.tss` is empty), so `LockstepUI.uss` styles every control it uses, including Unity's built-in buttons, slider and scroll bars. The code editor uses an installed monospace font (Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono…), so none is bundled.
 
@@ -88,15 +88,15 @@ The UI has no default Unity theme (`LockstepTheme.tss` is empty), so `LockstepUI
 
 | # | Level | Teaches |
 |---|---|---|
-| 1 | Delivery | `MOVE`, `GRAB`, `DROP` |
-| 2 | Shift Work | Loops with `JMP` |
+| 1 | Delivery | `MOVE`, `GRAB`, `DROP`, and `MOVE E 4` |
+| 2 | Shift Work | Loops with `REPEAT ... END` and `JMP` |
 | 3 | Two Lanes | Two robots running in parallel |
 | 4 | Crossroads | Collisions; staggering with `WAIT` |
 | 5 | Handoff | Coordinating by timing |
 | 6 | Rush Hour | Arrival times vary, so timing breaks: `SIGNAL`/`AWAIT` |
 | 7 | Ping-Pong | Two-way signalling; priming a signal to avoid deadlock |
 | 8 | One-Lane Bridge | `LOCK`/`UNLOCK` |
-| 9 | Sorting Office | Branching with `JIF` |
+| 9 | Sorting Office | Branching with `JIF`, including the `BLOCKED` and `ON` sensors |
 
 ## Next steps
 

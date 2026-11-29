@@ -39,7 +39,7 @@ namespace Lockstep.Sim.Tests
             var level = TestUtil.LoadLevel("01-delivery");
             var ev = Evaluator.Evaluate(level, TestUtil.LoadSolution(level, "01-delivery"), 1);
             Assert.That(ev.Score.Cycles, Is.EqualTo(7));
-            Assert.That(ev.Score.Size, Is.EqualTo(7));
+            Assert.That(ev.Score.Size, Is.EqualTo(4), "MOVE E 4 counts once");
             Assert.That(ev.Score.Crew, Is.EqualTo(1));
         }
 

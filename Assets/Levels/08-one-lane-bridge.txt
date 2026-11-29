@@ -2,7 +2,7 @@ id: 08-one-lane-bridge
 title: One-Lane Bridge
 brief: Both robots need the bridge, in opposite directions.
 brief: LOCK name waits until nobody else holds it, then takes it. UNLOCK name gives it back.
-allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT LOCK UNLOCK
+allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT LOCK UNLOCK REPEAT
 tests: 3
 tick-limit: 1000
 

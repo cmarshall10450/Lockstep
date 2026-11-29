@@ -2,7 +2,8 @@ id: 09-sorting-office
 title: Sorting Office
 brief: Big crates (6 and up) go to Z, small ones to Y.
 brief: JIF >5 label jumps only if the crate you're carrying is bigger than 5.
-allow: MOVE GRAB DROP JMP WAIT HALT JIF
+brief: JIF can also look around: JIF BLOCKED E label (wall or robot to the east), JIF ON Z label (standing on pad Z).
+allow: MOVE GRAB DROP JMP WAIT HALT JIF REPEAT
 tests: 3
 tick-limit: 500
 

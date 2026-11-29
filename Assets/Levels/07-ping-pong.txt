@@ -2,7 +2,7 @@ id: 07-ping-pong
 title: Ping-Pong
 brief: Robot 2's trip is long. Robot 1 has to wait until the handoff tile is clear again.
 brief: A signal only wakes a robot that's waiting for it, so someone has to go first.
-allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT
+allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT REPEAT
 tests: 3
 tick-limit: 1000
 

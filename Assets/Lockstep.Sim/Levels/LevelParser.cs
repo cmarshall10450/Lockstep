@@ -259,7 +259,7 @@ namespace Lockstep.Sim
             foreach (var word in value.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 if (!OpNames.TryParse(word, out Op op)) throw new LevelFormatException(lineNo, "Unknown instruction '" + word + "'");
-                set.Add(op);
+                set.Add(op == Op.End ? Op.Repeat : op);
             }
             return set;
         }

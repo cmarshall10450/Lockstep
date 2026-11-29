@@ -68,7 +68,38 @@ namespace Lockstep.Sim
             programs = solution.Programs;
             symbols = solution.Symbols;
             State = SimState.Initial(level, symbols);
+            for (int i = 0; i < State.Robots.Length; i++)
+            {
+                ref RobotState r = ref State.Robots[i];
+                if (programs[i].LoopSlots > 0) r.Loops = new int[programs[i].LoopSlots];
+                Settle(ref r, programs[i].Instructions);
+            }
             if (recordHistory) history = new List<SimState> { State.Clone() };
+        }
+
+        /// <summary>
+        /// Passes through REPEAT and END, which take no ticks, so Pc always rests on an instruction
+        /// that does something (or past the end). The compiler rejects empty blocks, so every pass
+        /// round a loop meets real work and this always stops.
+        /// </summary>
+        static void Settle(ref RobotState r, Instr[] prog)
+        {
+            while (r.Pc < prog.Length)
+            {
+                Instr ins = prog[r.Pc];
+                if (ins.Op == Op.Repeat)
+                {
+                    if (ins.Arg > 0) r.Loops[ins.Slot] = ins.Arg;
+                    r.Pc++;
+                }
+                else if (ins.Op == Op.End)
+                {
+                    bool counted = prog[ins.Arg].Arg > 0;
+                    if (!counted || --r.Loops[ins.Slot] > 0) r.Pc = ins.Arg + 1;
+                    else r.Pc++;
+                }
+                else return;
+            }
         }
 
         public SimStatus Run()
@@ -96,6 +127,8 @@ namespace Lockstep.Sim
             int n = robots.Length;
             var intents = new Intent[n];
             var dirs = new Dir[n];
+            // JIF conditions are read here, from start-of-tick state, like every other decision.
+            var taken = new bool[n];
 
             // Phase 1: decide.
             for (int i = 0; i < n; i++)
@@ -164,7 +197,12 @@ namespace Lockstep.Sim
                         intents[i] = Intent.Act;
                         break;
 
-                    default: // WAIT, JMP, JIF, SIGNAL, HALT
+                    case Op.Jif:
+                        taken[i] = Evaluate(ins.Cond, i, tick);
+                        intents[i] = Intent.Act;
+                        break;
+
+                    default: // WAIT, JMP, SIGNAL, HALT
                         intents[i] = Intent.Act;
                         break;
                 }
@@ -218,12 +256,11 @@ namespace Lockstep.Sim
                 {
                     case Op.Move:
                         events.Add(new SimEvent(SimEventKind.Moved, i, from[i], r.Pos, -1));
+                        if (ins.Arg > 1 && CountDown(ref r, ins.Arg)) nextPc = r.Pc;
                         break;
 
                     case Op.Wait:
-                        if (r.WaitLeft == 0) r.WaitLeft = ins.Arg;
-                        r.WaitLeft--;
-                        if (r.WaitLeft > 0) nextPc = r.Pc;
+                        if (CountDown(ref r, ins.Arg)) nextPc = r.Pc;
                         break;
 
                     case Op.Grab:
@@ -275,7 +312,7 @@ namespace Lockstep.Sim
                         break;
 
                     case Op.Jif:
-                        if (Evaluate(ins.Cond, i, tick)) nextPc = ins.Arg;
+                        if (taken[i]) nextPc = ins.Arg;
                         break;
 
                     case Op.Signal:
@@ -307,6 +344,7 @@ namespace Lockstep.Sim
                 if (nextPc != r.Pc)
                 {
                     r.Pc = nextPc;
+                    Settle(ref r, programs[i].Instructions);
                     r.PcSince = tick + 1;
                 }
             }
@@ -349,6 +387,15 @@ namespace Lockstep.Sim
             return next < spawns.Length && spawns[next].Tick <= tick;
         }
 
+        /// <summary>One tick of a multi-tick instruction. True while it has ticks left.</summary>
+        static bool CountDown(ref RobotState r, int ticks)
+        {
+            if (r.WaitLeft == 0) r.WaitLeft = ticks;
+            r.WaitLeft--;
+            return r.WaitLeft > 0;
+        }
+
+        /// <summary>Called in the decide phase, so it sees every robot where it started the tick.</summary>
         bool Evaluate(Condition cond, int robot, int tick)
         {
             RobotState r = State.Robots[robot];
@@ -357,6 +404,17 @@ namespace Lockstep.Sim
             {
                 case ConditionKind.Held:
                     result = r.IsHolding;
+                    break;
+                case ConditionKind.Blocked:
+                {
+                    Int2 next = r.Pos + ((Dir)cond.Value).ToOffset();
+                    result = Level.TileAt(next) == TileKind.Wall;
+                    for (int j = 0; j < State.Robots.Length && !result; j++)
+                        result = j != robot && State.Robots[j].Pos == next;
+                    break;
+                }
+                case ConditionKind.On:
+                    result = Level.GlyphAt(r.Pos) == (char)cond.Value;
                     break;
                 case ConditionKind.Crate:
                 {

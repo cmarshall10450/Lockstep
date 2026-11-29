@@ -4,9 +4,9 @@ This is the spec the simulation implements. If the code and this file disagree, 
 
 ## The tick
 
-Every robot runs one instruction per tick, all at the same time. A tick has three phases:
+Every robot runs one instruction per tick, all at the same time (`MOVE d n` and `WAIT n` take n ticks; `REPEAT` and `END` take none). A tick has three phases:
 
-1. **Decide.** Each robot looks at the state from the *start* of the tick and picks an action. Requests for signals and locks are then granted (see *Fairness*).
+1. **Decide.** Each robot looks at the state from the *start* of the tick and picks an action. That includes `JIF` conditions: `JIF BLOCKED E` sees a robot that is about to move away as still there. Requests for signals and locks are then granted (see *Fairness*).
 2. **Move.** All moves are resolved together:
    - Two robots ending on the same tile: **collision**.
    - Moving into a robot that isn't moving: **collision**.
@@ -21,21 +21,29 @@ Crates on the floor don't block movement.
 
 | Instruction | Ticks | Effect |
 |---|---|---|
-| `MOVE N\|E\|S\|W` | 1 | Move one tile. |
+| `MOVE N\|E\|S\|W [n]` | n | Move n tiles (default 1), one per tick. Each step is checked for collisions like a separate MOVE. |
 | `GRAB` | 1 | Pick up the crate on this tile. On an input, waits until the next crate has arrived. Error if there's nothing here (off an input) or you're already carrying one. |
 | `DROP` | 1 | Put the crate down. On an output it's delivered and checked. Error onto an input, onto another crate, or when carrying nothing. |
 | `WAIT n` | n | Do nothing. |
 | `JMP label` | 1 | Jump. |
-| `JIF cond label` | 1 | Jump if `cond` is true. `HELD` (carrying), `CRATE` (crate on this tile, or ready at this input), `>n` `<n` `=n` (carried value; false if empty). Prefix `!` to negate. |
+| `JIF cond label` | 1 | Jump if `cond` is true. `HELD` (carrying), `CRATE` (crate on this tile, or ready at this input), `BLOCKED d` (the next tile in direction d is a wall or has a robot on it), `ON p` (standing on pad p, such as `ON A`), `>n` `<n` `=n` (carried value; false if empty). Prefix `!` to negate. |
+| `REPEAT [n]` ... `END` | 0 | Run the lines between n times, or forever with no n. Blocks nest. The robot passes REPEAT and END without spending a tick. |
 | `SIGNAL ch` | 1 | Add 1 to channel `ch`. |
 | `AWAIT ch` | 1+ | Wait until `ch` is above 0, then take 1 from it. |
 | `LOCK m` | 1+ | Wait until nobody holds `m`, then take it. Error if you already hold it. |
 | `UNLOCK m` | 1 | Release `m`. Error if you don't hold it. |
 | `HALT` | 1 | Stop. Running off the end of the program also halts. |
 
-Syntax: one instruction per line. `label:` can sit before an instruction on the same line. `;` starts a comment. Instructions and directions are case-insensitive. Channel and lock names are shared across all robots and are case-insensitive.
+Syntax: one instruction per line. Indentation is free. `label:` can sit before an instruction on the same line. `;` starts a comment. Instructions and directions are case-insensitive. Channel and lock names are shared across all robots and are case-insensitive.
 
-Each level's `allow:` line decides which instructions are unlocked.
+Each level's `allow:` line decides which instructions are unlocked. `END` comes with `REPEAT`.
+
+### REPEAT blocks
+
+- `REPEAT n` with n from 1 to 9999 runs its block n times. A bare `REPEAT` loops forever, like `top: ... JMP top` but without the tick that JMP costs.
+- Reaching `REPEAT` (by falling into it or jumping to a label on its line) starts its count again.
+- `JMP` and `JIF` may jump out of a block, or to a label inside the same block. Jumping into a block from outside is a compile error, because it would skip the `REPEAT` that sets the count. A label just before `END` works like *continue*.
+- A block with no instructions in it is a compile error, and so are an unmatched `REPEAT` or `END`.
 
 ## Fairness
 
@@ -65,7 +73,7 @@ A run is won the moment every crate has been delivered.
 
 Lower is better for all three:
 - **Cycles:** ticks taken by the slowest visible case.
-- **Size:** total instructions across robots. Labels and comments are free.
+- **Size:** total instructions across robots. Labels, comments and `END` are free. `MOVE E 5` counts once, and `REPEAT` counts once.
 - **Crew:** robots with any code.
 
 ## Level file format

@@ -12,8 +12,10 @@ namespace Lockstep.Sim
         public int Pc;
         /// <summary>Crate id being carried, or -1.</summary>
         public int Held;
-        /// <summary>Ticks left on the current WAIT (0 = not started).</summary>
+        /// <summary>Ticks left on the current WAIT n or MOVE d n (0 = not started).</summary>
         public int WaitLeft;
+        /// <summary>Iterations left in each counted REPEAT block, by nesting depth. Null if none.</summary>
+        public int[] Loops;
         public bool Halted;
         /// <summary>Why the robot didn't act on the last tick.</summary>
         public BlockReason Blocked;
@@ -45,10 +47,13 @@ namespace Lockstep.Sim
 
         public SimState Clone()
         {
+            var robots = (RobotState[])Robots.Clone();
+            for (int i = 0; i < robots.Length; i++)
+                if (robots[i].Loops != null) robots[i].Loops = (int[])robots[i].Loops.Clone();
             return new SimState
             {
                 Tick = Tick,
-                Robots = (RobotState[])Robots.Clone(),
+                Robots = robots,
                 FloorCrates = new Dictionary<Int2, int>(FloorCrates),
                 InputNext = (int[])InputNext.Clone(),
                 Semaphores = (int[])Semaphores.Clone(),

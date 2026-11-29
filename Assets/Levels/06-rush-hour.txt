@@ -2,7 +2,7 @@ id: 06-rush-hour
 title: Rush Hour
 brief: Same floor, but crates now turn up at unpredictable times.
 brief: SIGNAL name tells another robot something happened. AWAIT name waits until it does.
-allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT
+allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT REPEAT
 tests: 3
 tick-limit: 800
 

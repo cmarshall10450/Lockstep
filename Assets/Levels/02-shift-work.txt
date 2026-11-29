@@ -1,7 +1,9 @@
 id: 02-shift-work
 title: Shift Work
-brief: Six crates this time. JMP jumps back to a label so you don't have to write it out six times.
-allow: MOVE GRAB DROP JMP HALT
+brief: Six crates this time. Don't write the trip out six times:
+brief: REPEAT 6 ... END runs the lines between six times, and a bare REPEAT ... END loops forever.
+brief: REPEAT and END take no ticks. JMP label also jumps back, but costs a tick.
+allow: MOVE GRAB DROP JMP HALT REPEAT
 tests: 1
 tick-limit: 500
 
