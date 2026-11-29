@@ -72,7 +72,7 @@ namespace Lockstep.View
                     if (knownOp && op == Op.Jif && arg == 0)
                     {
                         string body = token.TrimStart('!').ToUpperInvariant();
-                        sensor = body == "BLOCKED" || body == "ON";
+                        sensor = body == "BLOCKED" || body == "ON" || body == "SAFE";
                     }
                     color = knownOp ? ArgumentColor(op, arg, sensor) : Plain;
                     arg++;
@@ -88,6 +88,8 @@ namespace Lockstep.View
             switch (op)
             {
                 case Op.Move: return index == 0 ? Direction : Number;
+                case Op.Grab:
+                case Op.Drop: return Direction;
                 case Op.Wait:
                 case Op.Repeat: return Number;
                 case Op.Jmp: return Label;

@@ -23,7 +23,7 @@ namespace Lockstep.Playback
         public override string ToString() => "(" + X + "," + Y + ")";
     }
 
-    public enum CratePlace { Floor, Carried, Input }
+    public enum CratePlace { Floor, Carried, Input, Shelf, Machine }
 
     public readonly struct CrateView
     {
@@ -33,14 +33,19 @@ namespace Lockstep.Playback
         public readonly CratePlace Place;
         /// <summary>The carrying robot, or -1.</summary>
         public readonly int Carrier;
+        /// <summary>
+        /// On a shelf: the slot, 0 at the front. In an assembler: the bay, or -1 for the finished crate.
+        /// </summary>
+        public readonly int Slot;
 
-        public CrateView(int id, int value, Vec2 pos, CratePlace place, int carrier)
+        public CrateView(int id, int value, Vec2 pos, CratePlace place, int carrier, int slot = 0)
         {
             Id = id;
             Value = value;
             Pos = pos;
             Place = place;
             Carrier = carrier;
+            Slot = slot;
         }
     }
 
@@ -146,15 +151,30 @@ namespace Lockstep.Playback
             var list = new List<CrateView>();
             if (Sim == null) return list;
             SimState s = Shown;
-            int[] values = Sim.Case.CrateValues;
 
             foreach (var kv in s.FloorCrates)
-                list.Add(new CrateView(kv.Value, values[kv.Value], Vec2.Lerp(kv.Key, kv.Key, 0), CratePlace.Floor, -1));
+                list.Add(new CrateView(kv.Value, Sim.CrateValue(kv.Value), Vec2.Lerp(kv.Key, kv.Key, 0), CratePlace.Floor, -1));
 
             for (int r = 0; r < s.Robots.Length; r++)
             {
                 int held = s.Robots[r].Held;
-                if (held >= 0) list.Add(new CrateView(held, values[held], RobotPosition(r), CratePlace.Carried, r));
+                if (held >= 0) list.Add(new CrateView(held, Sim.CrateValue(held), RobotPosition(r), CratePlace.Carried, r));
+            }
+
+            for (int i = 0; i < Level.Shelves.Length; i++)
+            {
+                Int2 at = Level.Shelves[i].Pos;
+                for (int k = 0; k < s.Shelves[i].Count; k++)
+                    list.Add(new CrateView(s.Shelves[i][k], Sim.CrateValue(s.Shelves[i][k]), Vec2.Lerp(at, at, 0), CratePlace.Shelf, -1, k));
+            }
+
+            for (int i = 0; i < Level.Machines.Length; i++)
+            {
+                Int2 at = Level.Machines[i].Pos;
+                MachineState m = s.Machines[i];
+                for (int b = 0; b < m.Bays.Length; b++)
+                    if (m.Bays[b] >= 0) list.Add(new CrateView(m.Bays[b], Sim.CrateValue(m.Bays[b]), Vec2.Lerp(at, at, 0), CratePlace.Machine, -1, b));
+                if (m.Product >= 0) list.Add(new CrateView(m.Product, Sim.CrateValue(m.Product), Vec2.Lerp(at, at, 0), CratePlace.Machine, -1, -1));
             }
 
             for (int i = 0; i < Level.Inputs.Length; i++)
@@ -198,12 +218,14 @@ namespace Lockstep.Playback
             var sb = new StringBuilder();
             if (r.Halted || r.Pc >= prog.Length) sb.Append("halted");
             else sb.Append("line ").Append(prog[r.Pc].Line).Append(' ').Append(OpNames.Name(prog[r.Pc].Op));
-            if (r.IsHolding) sb.Append("  carrying ").Append(Sim.Case.CrateValues[r.Held]);
+            if (r.IsHolding) sb.Append("  carrying ").Append(Sim.CrateValue(r.Held));
             switch (r.Blocked)
             {
                 case BlockReason.Signal: sb.Append("  waiting for signal"); break;
                 case BlockReason.Lock: sb.Append("  waiting for lock"); break;
                 case BlockReason.Input: sb.Append("  waiting for a crate"); break;
+                case BlockReason.Shelf: sb.Append("  waiting on the shelf"); break;
+                case BlockReason.Machine: sb.Append("  waiting on the assembler"); break;
             }
             return sb.ToString();
         }
@@ -220,6 +242,50 @@ namespace Lockstep.Playback
             for (int l = 0; l < sym.LockCount; l++)
                 sb.Append(sym.LockNames[l]).Append(": ").Append(s.LockHolders[l] < 0 ? "free" : "robot " + (s.LockHolders[l] + 1)).Append("  ");
             return sb.ToString().TrimEnd();
+        }
+
+        // ---- component state for drawing ----
+
+        /// <summary>Door open (1) or shut (0), easing over the tick it changes in.</summary>
+        public float DoorOpenness(int door)
+        {
+            if (Sim == null) return 0f;
+            float a = Sim.DoorOpen(FrameState(Frame), door) ? 1f : 0f;
+            float b = Sim.DoorOpen(FrameState(Frame + 1), door) ? 1f : 0f;
+            return a + (b - a) * Smooth(Fraction);
+        }
+
+        /// <summary>Press head height: 1 up, 0 down, easing within the tick it moves in.</summary>
+        public float PressHeight(int press)
+        {
+            if (Sim == null) return 1f;
+            float a = Sim.PressDown(press, Frame) ? 0f : 1f;
+            float b = Sim.PressDown(press, Frame + 1) ? 0f : 1f;
+            // Slams down quickly at the end of the tick; lifts slowly.
+            float t = b < a ? Smooth(Math.Max(0f, (Fraction - 0.55f) / 0.45f)) : Smooth(Fraction);
+            return a + (b - a) * t;
+        }
+
+        /// <summary>Whether a press is down in the frame on screen, for warning lights before a run.</summary>
+        public bool PressDownSoon(int press) => Sim != null && Sim.PressDown(press, Frame + 1);
+
+        /// <summary>0..1 through an assembler's work, or -1 when it isn't working.</summary>
+        public float MachineProgress(int machine)
+        {
+            if (Sim == null) return -1f;
+            MachineState m = FrameState(Frame).Machines[machine];
+            if (m.Timer == 0) return -1f;
+            int total = Level.Machines[machine].Time;
+            return Math.Min(1f, (total - m.Timer + Fraction) / total);
+        }
+
+        /// <summary>The robot holding a rack's tool, or -1 when it's on the rack.</summary>
+        public int ToolHolder(int rack) => Sim == null ? -1 : Sim.ToolHolder(Shown, rack);
+
+        static float Smooth(float t)
+        {
+            t = Math.Max(0f, Math.Min(1f, t));
+            return t * t * (3f - 2f * t);
         }
 
         /// <summary>True when the playhead has reached a failed run's last frame.</summary>

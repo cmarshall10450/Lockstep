@@ -51,6 +51,10 @@ namespace Lockstep.View
         [Tooltip("Where each ram meets the bed, in the bed's space.")]
         public Vector3[] RamAnchors = new Vector3[0];
 
+        [Header("Tools")]
+        [Tooltip("Where held tools ride, on the cab's sides.")]
+        public Transform[] ToolMounts = new Transform[0];
+
         [Header("Beacon and antenna")]
         public Transform BeaconLamp;
         public Renderer BeaconRenderer;

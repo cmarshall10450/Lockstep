@@ -36,6 +36,26 @@ namespace Lockstep.View
         public Material Steel;
         public Material[] Pipes = new Material[0];
 
+        [Header("Factory components")]
+        public ShelfView Shelf;
+        public DoorView Door;
+        public PlateView Plate;
+        public AssemblerView Assembler;
+        [Tooltip("An input bay, built facing +Z (north); turned to each bay side.")]
+        public GameObject AssemblerBay;
+        public RackView Rack;
+        public PressView Press;
+        [Tooltip("Tool models; a tool is drawn with the one whose name it contains, else the first.")]
+        public GameObject[] Tools = new GameObject[0];
+
+        public GameObject ToolFor(string name)
+        {
+            if (Tools.Length == 0) return null;
+            foreach (GameObject t in Tools)
+                if (t != null && name.ToLowerInvariant().Contains(t.name.ToLowerInvariant())) return t;
+            return Tools[(name.Length * 7 + name[0]) % Tools.Length];
+        }
+
         [Header("Pieces")]
         public RobotView Robot;
         public GameObject Crate;

@@ -1,0 +1,12 @@
+@1
+MOVE W
+REPEAT
+  GRAB
+  MOVE E 3
+  east: JIF !SAFE E east
+  MOVE E 3      ; across the press and on to Z
+  DROP
+  MOVE W
+  west: JIF !SAFE W west
+  MOVE W 5
+END

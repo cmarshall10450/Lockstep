@@ -3,7 +3,7 @@
 A puzzle game about concurrency. You program a small crew of robots on a factory floor. Every robot runs its own program at the same time, one instruction per tick. Moving one robot is easy. The puzzles come from getting several of them to share space and hand things to each other without crashing or getting stuck.
 
 So far the repo has:
-- **The simulation:** the language, the tick engine, nine levels and a test suite, in plain C# with no Unity dependency.
+- **The simulation:** the language, the tick engine, factory components (shelves, doors and plates, assemblers, tool racks, presses), fourteen levels and a test suite, in plain C# with no Unity dependency.
 - **The Unity game:** a 3D orthographic factory floor with modelled robots (URP) and a movable camera; each robot's code in its own floating UI Toolkit editor window (syntax colours, error squiggles, running-line marker, auto-indent); play/step/scrub controls; and a settings panel for resolution, display mode and editor font size.
 
 ## Layout
@@ -99,6 +99,11 @@ The UI has no default Unity theme (`LockstepTheme.tss` is empty), so `LockstepUI
 | 7 | Ping-Pong | Two-way signalling; priming a signal to avoid deadlock |
 | 8 | One-Lane Bridge | `LOCK`/`UNLOCK` |
 | 9 | Sorting Office | Branching with `JIF`, including the `BLOCKED` and `ON` sensors |
+| 10 | Stockroom | A shelf as a bounded buffer: `DROP E` waits while it's full, `GRAB W` while it's empty |
+| 11 | Airlock | A door that only opens while a robot stands on its plate |
+| 12 | Kit Assembly | An assembler joins a part from each bay; a missing part shows in the deadlock report |
+| 13 | Stamping Press | A press with a per-test rhythm; `JIF SAFE E` instead of counting ticks |
+| 14 | Tool Crib | Dining philosophers: four robots, four shared tools, and the deadlock of everyone reaching left first |
 
 ## Next steps
 

@@ -1,0 +1,34 @@
+@1
+MOVE W
+REPEAT
+  GRAB
+  MOVE E 3
+  AWAIT open    ; robot 2 is on the plate
+  MOVE E        ; into the doorway: it stays open while I'm in it
+  SIGNAL in
+  MOVE E 3
+  DROP
+  MOVE W 2
+  AWAIT open
+  MOVE W
+  SIGNAL in
+  MOVE W 4
+END
+@2
+MOVE E
+REPEAT
+  GRAB
+  MOVE W 4
+  MOVE N        ; onto the plate
+  SIGNAL open
+  AWAIT in
+  MOVE S
+  MOVE W 3
+  DROP
+  MOVE E 3
+  MOVE N
+  SIGNAL open
+  AWAIT in
+  MOVE S
+  MOVE E 4
+END

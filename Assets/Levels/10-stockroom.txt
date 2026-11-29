@@ -1,0 +1,17 @@
+id: 10-stockroom
+title: Stockroom
+brief: Robot 1 can't reach Z and robot 2 can't reach A, but both can reach shelf S, which holds two crates.
+brief: DROP E puts your crate on the shelf to the east. GRAB W takes the oldest crate from the shelf to the west.
+brief: A full shelf makes DROP wait and an empty one makes GRAB wait, so the robots keep pace without any signals.
+allow: MOVE GRAB DROP JMP WAIT HALT REPEAT
+tests: 3
+tick-limit: 600
+
+map:
+##########
+#A1.S2..Z#
+##########
+
+input A: random 6 1..9; gap 1..4
+output Z: ordered
+shelf S: capacity 2

@@ -10,7 +10,7 @@ namespace Lockstep.Sim
             LevelDef level = sim.Level;
             SimState s = sim.State;
             var sb = new StringBuilder();
-            sb.Append("tick ").Append(s.Tick).Append("  delivered ").Append(s.Delivered).Append('/').Append(sim.Case.TotalCrates).Append('\n');
+            sb.Append("tick ").Append(s.Tick).Append("  delivered ").Append(s.Delivered).Append("  left ").Append(sim.CratesLeft(s)).Append('\n');
 
             for (int y = 0; y < level.Height; y++)
             {
@@ -34,10 +34,30 @@ namespace Lockstep.Sim
                 if (r.Halted) sb.Append("halted");
                 else if (ins.HasValue) sb.Append("line ").Append(ins.Value.Line).Append(' ').Append(OpNames.Name(ins.Value.Op));
                 else sb.Append("end");
-                if (r.IsHolding) sb.Append("  carrying #").Append(r.Held + 1).Append('=').Append(sim.Case.CrateValues[r.Held]);
+                if (r.IsHolding) sb.Append("  carrying #").Append(r.Held + 1).Append('=').Append(sim.CrateValue(r.Held));
                 if (r.Blocked != BlockReason.None) sb.Append("  [waiting: ").Append(r.Blocked.ToString().ToLowerInvariant()).Append(']');
                 sb.Append('\n');
             }
+
+            for (int i = 0; i < level.Shelves.Length; i++)
+            {
+                sb.Append("  shelf ").Append(level.Shelves[i].Id).Append(':');
+                foreach (int c in s.Shelves[i]) sb.Append(' ').Append(sim.CrateValue(c));
+                sb.Append('\n');
+            }
+            for (int i = 0; i < level.Machines.Length; i++)
+            {
+                MachineState m = s.Machines[i];
+                sb.Append("  assembler ").Append(level.Machines[i].Id).Append(": bays");
+                foreach (int c in m.Bays) sb.Append(' ').Append(c < 0 ? "-" : sim.CrateValue(c).ToString());
+                if (m.Timer > 0) sb.Append("  working ").Append(m.Timer);
+                if (m.Product >= 0) sb.Append("  done ").Append(sim.CrateValue(m.Product));
+                sb.Append('\n');
+            }
+            for (int i = 0; i < level.Doors.Length; i++)
+                sb.Append("  door ").Append(level.Doors[i].Id).Append(sim.DoorOpen(s, i) ? " open\n" : " closed\n");
+            for (int i = 0; i < level.Presses.Length; i++)
+                sb.Append("  press ").Append(level.Presses[i].Id).Append(sim.PressDown(i, s.Tick) ? " down\n" : " up\n");
 
             SymbolTable sym = sim.Symbols;
             if (sym.ChannelCount > 0)

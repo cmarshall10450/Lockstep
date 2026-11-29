@@ -88,7 +88,7 @@ namespace Lockstep.Sim.Tests
         [TestCase("MOVE X", "direction")]
         [TestCase("WAIT 0", "WAIT")]
         [TestCase("WAIT soon", "WAIT")]
-        [TestCase("GRAB now", "Usage")]
+        [TestCase("GRAB N now", "Usage")]
         [TestCase("JMP nowhere", "No label")]
         [TestCase("JIF ~3 x\nx:", "condition")]
         [TestCase("a:\na:", "already defined")]

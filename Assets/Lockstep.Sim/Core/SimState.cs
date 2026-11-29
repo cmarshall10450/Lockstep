@@ -3,7 +3,22 @@ using System.Collections.Generic;
 
 namespace Lockstep.Sim
 {
-    public enum BlockReason { None, Signal, Lock, Input }
+    public enum BlockReason { None, Signal, Lock, Input, Shelf, Machine }
+
+    /// <summary>An assembler during a run.</summary>
+    public sealed class MachineState
+    {
+        /// <summary>Crate id in each bay (parallel to MachineSpec.Bays), or -1.</summary>
+        public int[] Bays;
+        /// <summary>Ticks of work left, or 0 when idle.</summary>
+        public int Timer;
+        /// <summary>The finished crate waiting to be taken, or -1.</summary>
+        public int Product = -1;
+
+        public bool Idle => Timer == 0 && Product < 0;
+
+        public MachineState Clone() => new MachineState { Bays = (int[])Bays.Clone(), Timer = Timer, Product = Product };
+    }
 
     public struct RobotState
     {
@@ -44,6 +59,13 @@ namespace Lockstep.Sim
         /// <summary>Per output, id of the last crate delivered or -1.</summary>
         public int[] LastDelivered;
         public int Delivered;
+        /// <summary>Per shelf, crate ids from the front (oldest) to the back (newest).</summary>
+        public List<int>[] Shelves;
+        public MachineState[] Machines;
+        /// <summary>Values of crates made by assemblers; their ids follow the test case's crates.</summary>
+        public List<int> MadeValues;
+        /// <summary>Crates used up as parts.</summary>
+        public int Consumed;
 
         public SimState Clone()
         {
@@ -60,6 +82,10 @@ namespace Lockstep.Sim
                 LockHolders = (int[])LockHolders.Clone(),
                 LastDelivered = (int[])LastDelivered.Clone(),
                 Delivered = Delivered,
+                Shelves = Array.ConvertAll(Shelves, s => new List<int>(s)),
+                Machines = Array.ConvertAll(Machines, m => m.Clone()),
+                MadeValues = new List<int>(MadeValues),
+                Consumed = Consumed,
             };
         }
 
@@ -82,7 +108,17 @@ namespace Lockstep.Sim
                 Semaphores = new int[symbols.ChannelCount],
                 LockHolders = locks,
                 LastDelivered = last,
+                Shelves = Array.ConvertAll(level.Shelves, _ => new List<int>()),
+                Machines = Array.ConvertAll(level.Machines, m => new MachineState { Bays = Fill(m.Bays.Length, -1) }),
+                MadeValues = new List<int>(),
             };
+        }
+
+        static int[] Fill(int n, int value)
+        {
+            var a = new int[n];
+            for (int i = 0; i < n; i++) a[i] = value;
+            return a;
         }
     }
 
@@ -100,6 +136,8 @@ namespace Lockstep.Sim
         Timeout,
         /// <summary>Every robot halted before all crates were delivered.</summary>
         Stalled,
+        /// <summary>A robot was under a press when it came down.</summary>
+        Crushed,
     }
 
     /// <summary>One edge in the deadlock picture: a robot and what it's waiting on.</summary>

@@ -1,0 +1,15 @@
+@1
+MOVE W
+REPEAT
+  GRAB
+  MOVE E 2
+  DROP E      ; waits while the shelf is full
+  MOVE W 2
+END
+@2
+REPEAT
+  GRAB W      ; waits while the shelf is empty
+  MOVE E 3
+  DROP
+  MOVE W 3
+END

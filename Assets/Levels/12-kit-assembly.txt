@@ -1,0 +1,20 @@
+id: 12-kit-assembly
+title: Kit Assembly
+brief: Assembler M takes one part in its west bay and one in its east bay, works for 3 ticks, then holds one crate worth both.
+brief: DROP E loads the bay you are standing at; GRAB N takes the finished crate. Both wait while the assembler is busy.
+brief: If a bay never gets its part, the robot waiting for the crate shows up in the deadlock report.
+allow: MOVE GRAB DROP JMP WAIT HALT REPEAT
+tests: 3
+tick-limit: 800
+
+map:
+#######
+#A1M2B#
+###3###
+###Z###
+#######
+
+input A: random 4 1..4; gap 2..7
+input B: random 4 1..5; gap 3..9
+output Z: accept all
+assembler M: from W E; time 3

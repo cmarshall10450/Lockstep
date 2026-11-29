@@ -1,0 +1,38 @@
+; Everyone takes their tools in the same global order (hammer, wrench, saw, drill),
+; so there's never a ring of robots each holding what the next one wants.
+@1
+REPEAT
+  GRAB S
+  LOCK hammer
+  LOCK wrench
+  DROP N
+  UNLOCK wrench
+  UNLOCK hammer
+END
+@2
+REPEAT
+  GRAB W
+  LOCK wrench
+  LOCK saw
+  DROP E
+  UNLOCK saw
+  UNLOCK wrench
+END
+@3
+REPEAT
+  GRAB N
+  LOCK saw
+  LOCK drill
+  DROP S
+  UNLOCK drill
+  UNLOCK saw
+END
+@4
+REPEAT
+  GRAB E
+  LOCK hammer   ; the one robot that doesn't take its left-hand tool first
+  LOCK drill
+  DROP W
+  UNLOCK drill
+  UNLOCK hammer
+END

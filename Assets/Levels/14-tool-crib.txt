@@ -1,0 +1,27 @@
+id: 14-tool-crib
+title: Tool Crib
+brief: Four robots share four tools. Sealing a crate at an output needs both tools hanging either side of you.
+brief: LOCK hammer takes the hammer from its rack (you must be next to it), and UNLOCK hammer puts it back.
+brief: Crates come four at a time. If everyone grabs the tool on their left first, nobody ever gets a second one.
+allow: GRAB DROP JMP WAIT HALT SIGNAL AWAIT LOCK UNLOCK JIF REPEAT
+tests: 3
+tick-limit: 800
+
+map:
+#######
+###W###
+##H1I##
+#Z4A2X#
+##K3J##
+###Y###
+#######
+
+input A: random 8 1..9; batch 4; gap 6..14
+output W: accept all; tools hammer wrench
+output X: accept all; tools wrench saw
+output Y: accept all; tools saw drill
+output Z: accept all; tools drill hammer
+rack H: tool hammer
+rack I: tool wrench
+rack J: tool saw
+rack K: tool drill

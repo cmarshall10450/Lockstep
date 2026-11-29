@@ -33,6 +33,18 @@ MonoBehaviour:
   Pipes:
   - {fileID: 2100000, guid: f5fb3aaf7f46ac941bfa60c76a21e0b0, type: 2}
   - {fileID: 2100000, guid: 7c348773284c6624ba1b35f7e64e233c, type: 2}
+  Shelf: {fileID: 7131362166080144819, guid: 4a805c24222f22c40bb0f0a81ebd6754, type: 3}
+  Door: {fileID: 8615681575594052603, guid: 4d66f345eee6b594d9bcc4dc471ea88a, type: 3}
+  Plate: {fileID: 8456137737453630092, guid: 131261ae25d2ee240a429fe3f0eef697, type: 3}
+  Assembler: {fileID: 2672141948200702583, guid: 4ee73e30e0af5fe49b4fac2e9c8f132a, type: 3}
+  AssemblerBay: {fileID: 662624595838089165, guid: d23edc1a69e878249beebd63aabd93c5, type: 3}
+  Rack: {fileID: 5796648026214968025, guid: 8826cdb0710e53a43be7bcd64b6cc649, type: 3}
+  Press: {fileID: 7601391159808422928, guid: 4c0928fe6b7c58b44bac5341477e719e, type: 3}
+  Tools:
+  - {fileID: 6977777083698766672, guid: ffa84639f2ffa0d40878f8f0fc639778, type: 3}
+  - {fileID: 1887668010402037135, guid: 6b93d2b956a8a2c419a8d9ac7c2c7fbd, type: 3}
+  - {fileID: 8186872015361682363, guid: 1400d321b69216445bdd8a870e0146a5, type: 3}
+  - {fileID: 6489952404257036494, guid: b0f2d937db488084f9579c9bdbf96624, type: 3}
   Robot: {fileID: 4472833650567931838, guid: 8fac50b6779d5fa47b7c8a8da9bc5423, type: 3}
   Crate: {fileID: 5815399698195664396, guid: d2b8a888194d41f4bbb423b5e1dc9334, type: 3}
   FailMarker: {fileID: 8661326404512052829, guid: 8b60db2c71cccb2479e52a37e61c618e, type: 3}

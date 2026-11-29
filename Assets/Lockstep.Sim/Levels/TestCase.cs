@@ -30,6 +30,8 @@ namespace Lockstep.Sim
         /// <summary>Crate value by crate id.</summary>
         public int[] CrateValues { get; private set; }
         public int TotalCrates => CrateValues.Length;
+        /// <summary>Per press, where it starts in its cycle (0 in test case 0).</summary>
+        public int[] PressPhases { get; private set; } = new int[0];
 
         public static TestCase Build(LevelDef level, int index, ulong seed, bool hidden)
         {
@@ -43,7 +45,7 @@ namespace Lockstep.Sim
                 int tick = spec.Start + (jitter ? rng.Range(0, spec.GapMax - spec.GapMin) : 0);
                 for (int k = 0; k < spec.CrateCount; k++)
                 {
-                    if (k > 0) tick += jitter ? rng.Range(spec.GapMin, spec.GapMax) : spec.GapMin;
+                    if (k > 0 && k % spec.Batch == 0) tick += jitter ? rng.Range(spec.GapMin, spec.GapMax) : spec.GapMin;
                     int value = spec.Values != null ? spec.Values[k] : rng.Range(spec.RandomMin, spec.RandomMax);
                     all.Add((i, k, tick, value));
                 }
@@ -67,7 +69,12 @@ namespace Lockstep.Sim
             var spawns = new CrateSpawn[perInput.Length][];
             for (int i = 0; i < spawns.Length; i++) spawns[i] = perInput[i].ToArray();
 
-            return new TestCase { Index = index, Seed = seed, Hidden = hidden, Spawns = spawns, CrateValues = values };
+            // Drawn after the crates, so adding a press never changes a level's crates.
+            var phases = new int[level.Presses.Length];
+            for (int i = 0; i < phases.Length; i++)
+                phases[i] = jitter ? rng.Range(0, level.Presses[i].Period - 1) : 0;
+
+            return new TestCase { Index = index, Seed = seed, Hidden = hidden, Spawns = spawns, CrateValues = values, PressPhases = phases };
         }
     }
 }

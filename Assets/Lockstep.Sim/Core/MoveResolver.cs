@@ -25,7 +25,8 @@ namespace Lockstep.Sim
     public static class MoveResolver
     {
         /// <summary>Applies the moves and returns true, or leaves positions untouched and returns false.</summary>
-        public static bool Resolve(LevelDef level, RobotState[] robots, bool[] moving, Dir[] dirs, out MoveConflict conflict)
+        /// <param name="closed">Doors that are shut this tick (solid like walls), or null.</param>
+        public static bool Resolve(LevelDef level, RobotState[] robots, bool[] moving, Dir[] dirs, out MoveConflict conflict, System.Func<Int2, bool> closed = null)
         {
             int n = robots.Length;
             var dest = new Int2[n];
@@ -34,9 +35,19 @@ namespace Lockstep.Sim
 
             for (int i = 0; i < n; i++)
             {
-                if (moving[i] && level.TileAt(dest[i]) == TileKind.Wall)
+                if (!moving[i]) continue;
+                string hit = null;
+                switch (level.TileAt(dest[i]))
                 {
-                    conflict = new MoveConflict { A = i, B = -1, Position = dest[i], Reason = "drove into a wall" };
+                    case TileKind.Wall: hit = "drove into a wall"; break;
+                    case TileKind.Shelf: hit = "drove into a shelf"; break;
+                    case TileKind.Machine: hit = "drove into an assembler"; break;
+                    case TileKind.Rack: hit = "drove into a tool rack"; break;
+                    case TileKind.Door: if (closed != null && closed(dest[i])) hit = "drove into a closed door"; break;
+                }
+                if (hit != null)
+                {
+                    conflict = new MoveConflict { A = i, B = -1, Position = dest[i], Reason = hit };
                     return false;
                 }
             }

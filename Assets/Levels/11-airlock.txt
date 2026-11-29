@@ -1,0 +1,21 @@
+id: 11-airlock
+title: Airlock
+brief: Door D only opens while someone stands on its plate d, and it never closes on a robot in the doorway.
+brief: Robot 1 has to cross the door twice per crate; robot 2 is the only one who can reach the plate, between its own deliveries.
+brief: JIF BLOCKED E label sees a closed door as blocked.
+allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT JIF REPEAT
+tests: 3
+tick-limit: 1200
+
+map:
+##########
+#A1..D..Z#
+####d#####
+#Y.....2B#
+##########
+
+input A: random 4 1..9; gap 2..8
+input B: random 4 1..9; gap 2..8
+output Z: accept all
+output Y: accept all
+door D:

@@ -9,11 +9,11 @@ namespace Lockstep.Sim
     /// </summary>
     public enum Op { Move, Grab, Drop, Wait, Jmp, Jif, Signal, Await, Lock, Unlock, Halt, Repeat, End }
 
-    public enum ConditionKind { Held, Crate, Greater, Less, Equal, Blocked, On }
+    public enum ConditionKind { Held, Crate, Greater, Less, Equal, Blocked, On, Safe }
 
     /// <summary>
     /// The test in <c>JIF cond label</c>. Value comparisons are false when not holding a crate.
-    /// For <see cref="ConditionKind.Blocked"/>, Value is the <see cref="Dir"/>. For
+    /// For <see cref="ConditionKind.Blocked"/> and <see cref="ConditionKind.Safe"/>, Value is the <see cref="Dir"/>. For
     /// <see cref="ConditionKind.On"/>, it is the pad letter.
     /// </summary>
     public readonly struct Condition
@@ -39,6 +39,7 @@ namespace Lockstep.Sim
                 case ConditionKind.Greater: core = ">" + Value; break;
                 case ConditionKind.Less: core = "<" + Value; break;
                 case ConditionKind.Blocked: core = "BLOCKED " + (Dir)Value; break;
+                case ConditionKind.Safe: core = "SAFE " + (Dir)Value; break;
                 case ConditionKind.On: core = "ON " + (char)Value; break;
                 default: core = "=" + Value; break;
             }
@@ -53,7 +54,7 @@ namespace Lockstep.Sim
     public readonly struct Instr
     {
         public readonly Op Op;
-        /// <summary>MOVE direction.</summary>
+        /// <summary>MOVE direction, and the direction GRAB d / DROP d reach in.</summary>
         public readonly Dir Dir;
         /// <summary>
         /// MOVE and WAIT: tick count. JMP and JIF: target instruction index. SIGNAL and AWAIT:

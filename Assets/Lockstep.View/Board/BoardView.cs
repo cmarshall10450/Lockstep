@@ -45,6 +45,15 @@ namespace Lockstep.View
         DeliveryBay[] bays = new DeliveryBay[0];
         // Delivered crates riding a bay's lift down into the floor.
         readonly Dictionary<int, DeliveryBay> sinking = new Dictionary<int, DeliveryBay>();
+        // Factory components, in level order.
+        ShelfView[] shelves = new ShelfView[0];
+        DoorView[] doors = new DoorView[0];
+        readonly List<(PlateView view, Int2 pos)> plates = new List<(PlateView, Int2)>();
+        AssemblerView[] machines = new AssemblerView[0];
+        RackView[] racks = new RackView[0];
+        // Each rack's tool, drawn on its hook or riding the robot that holds it.
+        GameObject[] tools = new GameObject[0];
+        PressView[] presses = new PressView[0];
 
         // Facing per robot for each tick of the current run: the direction of the move made during
         // that tick, or the last move before it. Worked out from the recorded history, so scrubbing
@@ -84,6 +93,13 @@ namespace Lockstep.View
             level = newLevel;
             conveyors = new Conveyor[level.Inputs.Length];
             bays = new DeliveryBay[level.Outputs.Length];
+            shelves = new ShelfView[level.Shelves.Length];
+            doors = new DoorView[level.Doors.Length];
+            plates.Clear();
+            machines = new AssemblerView[level.Machines.Length];
+            racks = new RackView[level.Racks.Length];
+            tools = new GameObject[level.Racks.Length];
+            presses = new PressView[level.Presses.Length];
 
             for (int y = 0; y < level.Height; y++)
             {
@@ -107,6 +123,9 @@ namespace Lockstep.View
                             if (output.Accept.Kind != FilterKind.All) text += " " + output.Accept;
                             if (output.Ordered) text += " ↑";
                             staticLabels.Add(new WorldLabel { Key = "out" + output.Id, World = Cell(p) + TileLabelOffset, Text = text, Kind = "tile", Color = Color.white });
+                            break;
+                        default:
+                            BuildComponent(p);
                             break;
                         // Walls are merged into one mesh below.
                     }
@@ -140,6 +159,100 @@ namespace Lockstep.View
 
             WorldBounds = new Bounds(centre + new Vector3(0f, 0.15f, 0f), new Vector3(level.Width + 0.5f, 1.2f, level.Height + 0.5f));
             facingFor = null;
+        }
+
+        /// <summary>A shelf, door, plate, assembler, rack or press, on a floor slab.</summary>
+        void BuildComponent(Int2 p)
+        {
+            TileKind kind = level.TileAt(p);
+            Vector3 at = Cell(p);
+            if (kind != TileKind.Wall) Spawn(art.Floor, at, "Floor " + p);
+            int i;
+            switch (kind)
+            {
+                case TileKind.Shelf:
+                {
+                    i = level.ShelfIndexAt(p);
+                    ShelfSpec spec = level.Shelves[i];
+                    shelves[i] = SpawnView(art.Shelf, at, "Shelf " + spec.Id, 0f);
+                    TileLabel("shelf" + spec.Id, p, spec.Id + (spec.Stack ? " stack" : "") + " ×" + spec.Capacity);
+                    break;
+                }
+                case TileKind.Door:
+                    i = level.DoorIndexAt(p);
+                    doors[i] = SpawnView(art.Door, at, "Door " + level.Doors[i].Id, PassageYaw(p));
+                    TileLabel("door" + level.Doors[i].Id, p, level.Doors[i].Id.ToString());
+                    break;
+                case TileKind.Plate:
+                {
+                    PlateView plate = SpawnView(art.Plate, at, "Plate " + p, 0f);
+                    if (plate != null) plates.Add((plate, p));
+                    TileLabel("plate" + p, p, char.ToLowerInvariant(level.Doors[level.DoorOfPlate(p)].Id).ToString());
+                    break;
+                }
+                case TileKind.Machine:
+                {
+                    i = level.MachineIndexAt(p);
+                    MachineSpec spec = level.Machines[i];
+                    machines[i] = SpawnView(art.Assembler, at, "Assembler " + spec.Id, 0f);
+                    if (art.AssemblerBay != null)
+                    {
+                        foreach (Dir side in spec.Bays)
+                        {
+                            GameObject bay = Spawn(art.AssemblerBay, at, "Bay " + side);
+                            bay.transform.localRotation = Quaternion.Euler(0f, YawOf(side), 0f);
+                        }
+                    }
+                    TileLabel("machine" + spec.Id, p, spec.Id + (spec.Add != 0 ? " +" + spec.Add : "") + Tools(spec.Tools));
+                    break;
+                }
+                case TileKind.Rack:
+                {
+                    i = level.RackIndexAt(p);
+                    RackSpec spec = level.Racks[i];
+                    racks[i] = SpawnView(art.Rack, at, "Rack " + spec.Id, 0f);
+                    GameObject tool = art.ToolFor(spec.Tool);
+                    if (tool != null && racks[i] != null)
+                    {
+                        tools[i] = Instantiate(tool, transform);
+                        tools[i].name = "Tool " + spec.Tool;
+                        tools[i].transform.localScale = Vector3.one * 1.6f; // readable from the default camera
+                        tools[i].transform.SetPositionAndRotation(racks[i].HookPosition, racks[i].HookRotation);
+                    }
+                    TileLabel("rack" + spec.Id, p, spec.Id + " " + spec.Tool);
+                    break;
+                }
+                case TileKind.Press:
+                    i = level.PressIndexAt(p);
+                    presses[i] = SpawnView(art.Press, at, "Press " + level.Presses[i].Id, PassageYaw(p));
+                    TileLabel("press" + level.Presses[i].Id, p, level.Presses[i].Id.ToString());
+                    break;
+            }
+        }
+
+        static string Tools(string[] tools) => tools.Length == 0 ? "" : " [" + string.Join(" ", tools) + "]";
+
+        void TileLabel(string key, Int2 p, string text) =>
+            staticLabels.Add(new WorldLabel { Key = key, World = Cell(p) + TileLabelOffset, Text = text, Kind = "tile", Color = Color.white });
+
+        T SpawnView<T>(T prefab, Vector3 at, string name, float yaw) where T : Component
+        {
+            if (prefab == null) return null;
+            T view = Instantiate(prefab, transform);
+            view.name = name;
+            view.transform.localPosition = at;
+            view.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            return view;
+        }
+
+        /// <summary>
+        /// Doors and presses are built for a passage running north-south; turn them a quarter if
+        /// the tiles north and south are solid, i.e. robots pass east-west.
+        /// </summary>
+        float PassageYaw(Int2 p)
+        {
+            bool Solid(Int2 q) => !level.InBounds(q) || level.IsSolid(q);
+            return Solid(new Int2(p.X, p.Y - 1)) && Solid(new Int2(p.X, p.Y + 1)) ? 90f : 0f;
         }
 
         /// <summary>
@@ -351,6 +464,13 @@ namespace Lockstep.View
             sinking.Clear();
             conveyors = new Conveyor[0];
             bays = new DeliveryBay[0];
+            shelves = new ShelfView[0];
+            doors = new DoorView[0];
+            plates.Clear();
+            machines = new AssemblerView[0];
+            racks = new RackView[0];
+            tools = new GameObject[0];
+            presses = new PressView[0];
             labels.Clear();
             staticLabels.Clear();
             robots = new RobotView[0];
@@ -382,17 +502,30 @@ namespace Lockstep.View
                     Int2 a = sim.History[k].Robots[r].Pos, b = sim.History[k + 1].Robots[r].Pos;
                     if (a != b) { last = YawOf(b.X - a.X, b.Y - a.Y); break; }
                 }
+                Instr[] prog = sim.Programs[r].Instructions;
                 for (int k = 0; k < frames; k++)
                 {
                     if (k + 1 < frames)
                     {
-                        Int2 a = sim.History[k].Robots[r].Pos, b = sim.History[k + 1].Robots[r].Pos;
-                        if (a != b) last = YawOf(b.X - a.X, b.Y - a.Y);
+                        RobotState a = sim.History[k].Robots[r], b = sim.History[k + 1].Robots[r];
+                        if (a.Pos != b.Pos) last = YawOf(b.Pos.X - a.Pos.X, b.Pos.Y - a.Pos.Y);
+                        // Reaching into the next tile: back the cargo bed up to it.
+                        else if (a.Held != b.Held && a.Pc < prog.Length && (prog[a.Pc].Op == Op.Grab || prog[a.Pc].Op == Op.Drop) && prog[a.Pc].Arg == 1)
+                            last = YawOf(prog[a.Pc].Dir) + 180f;
                     }
                     yaws[k] = last;
                 }
                 yawDuring[r] = yaws;
             }
+        }
+
+        static float YawOf(Dir d) => d == Dir.N ? 0f : d == Dir.E ? 90f : d == Dir.S ? 180f : 270f;
+
+        /// <summary>A grid direction as a world vector (north is +Z).</summary>
+        static Vector3 WorldDir(Dir d)
+        {
+            Int2 o = d.ToOffset();
+            return new Vector3(o.X, 0f, -o.Y);
         }
 
         /// <summary>Grid step (dx, dy) as a yaw: north (-y) is 0, east 90, south 180, west 270.</summary>
@@ -448,6 +581,7 @@ namespace Lockstep.View
                 labels.Add(new WorldLabel { Key = "robot" + r, World = robot.transform.position + Vector3.up * BadgeHeight, Text = (r + 1).ToString(), Kind = "robot", Color = art.RobotColor(r) });
             }
 
+            RenderComponents(pb, shown, deltaTime, snap);
             RenderCrates(pb, deltaTime, snap);
 
             for (int i = 0; i < level.Inputs.Length; i++)
@@ -467,6 +601,63 @@ namespace Lockstep.View
                 failBlock.SetColor(EmissionColorId, new Color(1f, 0.12f, 0.08f) * pulse);
                 foreach (Renderer rend in failRenderers) rend.SetPropertyBlock(failBlock);
             }
+        }
+
+        void RenderComponents(PlaybackController pb, SimState shown, float deltaTime, bool snap)
+        {
+            bool hasRun = pb.HasRun;
+            for (int i = 0; i < doors.Length; i++)
+                if (doors[i] != null) doors[i].SetOpen(pb.DoorOpenness(i));
+            foreach (var (view, pos) in plates)
+            {
+                bool pressed = false;
+                for (int r = 0; r < robots.Length && !pressed; r++)
+                    pressed = Vector3.Distance(robots[r].transform.position, Cell(pos)) < 0.3f;
+                view.SetPressed(pressed ? 1f : 0f);
+            }
+            for (int i = 0; i < presses.Length; i++)
+                if (presses[i] != null) presses[i].Set(pb.PressHeight(i), hasRun && (pb.PressDownSoon(i) || pb.PressHeight(i) < 0.5f));
+            for (int i = 0; i < machines.Length; i++)
+                if (machines[i] != null) machines[i].Set(pb.MachineProgress(i), hasRun && shown.Machines[i].Product >= 0);
+
+            // Tools glide between their hook and the robot holding them.
+            float follow = snap ? 1f : 1f - Mathf.Exp(-deltaTime * 14f);
+            var mountsUsed = new int[robots.Length];
+            for (int i = 0; i < tools.Length; i++)
+            {
+                if (tools[i] == null) continue;
+                int holder = pb.ToolHolder(i);
+                Vector3 pos;
+                Quaternion rot;
+                if (holder >= 0 && robots[holder].ToolMounts.Length > 0)
+                {
+                    Transform mount = robots[holder].ToolMounts[mountsUsed[holder]++ % robots[holder].ToolMounts.Length];
+                    pos = mount.position;
+                    rot = mount.rotation;
+                }
+                else
+                {
+                    pos = racks[i].HookPosition;
+                    rot = racks[i].HookRotation;
+                }
+                Transform t = tools[i].transform;
+                t.SetPositionAndRotation(Vector3.Lerp(t.position, pos, follow), Quaternion.Slerp(t.rotation, rot, follow));
+            }
+        }
+
+        /// <summary>Where a crate on a shelf or in an assembler sits.</summary>
+        Vector3 ComponentSpot(CrateView c)
+        {
+            Int2 p = new Int2(Mathf.RoundToInt(c.Pos.X), Mathf.RoundToInt(c.Pos.Y));
+            if (c.Place == CratePlace.Shelf)
+            {
+                int s = level.ShelfIndexAt(p);
+                return shelves[s] != null ? shelves[s].SlotPosition(c.Slot, level.Shelves[s].Capacity) : Cell(p, 0.05f);
+            }
+            int m = level.MachineIndexAt(p);
+            AssemblerView view = machines[m];
+            if (view == null) return Cell(p, 0.4f);
+            return c.Slot < 0 ? view.ProductPosition : view.BayPosition(WorldDir(level.Machines[m].Bays[c.Slot]));
         }
 
         void RenderCrates(PlaybackController pb, float deltaTime, bool snap)
@@ -498,6 +689,7 @@ namespace Lockstep.View
                 Vector3 target;
                 if (c.Place == CratePlace.Carried && c.Carrier >= 0) target = robots[c.Carrier].CarryPosition;
                 else if (c.Place == CratePlace.Input) target = Cell(c.Pos, 0.05f); // on the conveyor belt
+                else if (c.Place == CratePlace.Shelf || c.Place == CratePlace.Machine) target = ComponentSpot(c);
                 else target = Cell(c.Pos);
 
                 // A crate riding on a robot sticks to it; changes of place (grab, drop) glide.
@@ -516,11 +708,10 @@ namespace Lockstep.View
                 if (seen.Contains(kv.Key) || !kv.Value.activeSelf) continue;
                 // A crate that vanished while being carried over an output was delivered: it rides
                 // the bay's lift down into the floor. Anything else (scrubbing, a reset) just goes.
-                if (!snap && !sinking.ContainsKey(kv.Key) && cratePlaces.TryGetValue(kv.Key, out CratePlace was) && was == CratePlace.Carried)
+                if (!snap && !sinking.ContainsKey(kv.Key) && cratePlaces.TryGetValue(kv.Key, out CratePlace was) && was == CratePlace.Carried
+                    && pb.Sim != null && pb.Sim.Deliveries.TryGetValue(kv.Key, out int output))
                 {
-                    Vector3 at = kv.Value.transform.position;
-                    int output = level.OutputIndexAt(new Int2(Mathf.RoundToInt(at.x), Mathf.RoundToInt(-at.z)));
-                    if (output >= 0 && bays[output] != null)
+                    if (bays[output] != null)
                     {
                         bays[output].Deliver();
                         sinking[kv.Key] = bays[output];

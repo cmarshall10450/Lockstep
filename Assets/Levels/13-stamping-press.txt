@@ -1,0 +1,17 @@
+id: 13-stamping-press
+title: Stamping Press
+brief: Press P slams down for 2 ticks in every 5. Anything under it is crushed.
+brief: Where it is in its cycle when a run starts changes from test to test, so counting ticks with WAIT won't do.
+brief: JIF SAFE E label jumps if driving east with your next instruction is safe.
+allow: MOVE GRAB DROP JMP WAIT HALT JIF REPEAT
+tests: 3
+tick-limit: 800
+
+map:
+#########
+#A1..P.Z#
+#########
+
+input A: random 5 1..9; gap 2..6
+output Z: accept all
+press P: period 5; down 2

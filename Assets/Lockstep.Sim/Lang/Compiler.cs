@@ -183,6 +183,13 @@ namespace Lockstep.Sim
                         break;
                     }
 
+                    case Op.Grab:
+                    case Op.Drop:
+                        if (args.Count == 0) instrs.Add(new Instr(op, default, 0, default, line));
+                        else if (TryParseDir(args[0].Text, out Dir reach)) instrs.Add(new Instr(op, reach, 1, default, line));
+                        else diags.Add(At(line, args[0], "Expected a direction to reach in: N, E, S or W"));
+                        break;
+
                     case Op.Wait:
                         if (TryParseCount(args[0], line, "WAIT", "ticks", diags, out int ticks))
                             instrs.Add(new Instr(op, default, ticks, default, line));
@@ -212,20 +219,20 @@ namespace Lockstep.Sim
                     {
                         if (!TryParseCondition(args[0].Text, out Condition cond, out bool needsOperand))
                         {
-                            diags.Add(At(line, args[0], "Expected a condition: HELD, CRATE, BLOCKED dir, ON pad, >n, <n or =n (prefix ! to negate)"));
+                            diags.Add(At(line, args[0], "Expected a condition: HELD, CRATE, BLOCKED dir, SAFE dir, ON pad, >n, <n or =n (prefix ! to negate)"));
                             break;
                         }
                         if (args.Count != (needsOperand ? 3 : 2))
                         {
                             diags.Add(At(line, opTok, needsOperand
-                                ? "Usage: JIF " + args[0].Text.ToUpperInvariant() + (cond.Kind == ConditionKind.Blocked ? " N|E|S|W" : " pad") + " label"
+                                ? "Usage: JIF " + args[0].Text.ToUpperInvariant() + (cond.Kind == ConditionKind.On ? " pad" : " N|E|S|W") + " label"
                                 : "Usage: JIF condition label"));
                             break;
                         }
                         if (needsOperand)
                         {
                             Token operand = args[1];
-                            if (cond.Kind == ConditionKind.Blocked)
+                            if (cond.Kind != ConditionKind.On)
                             {
                                 if (!TryParseDir(operand.Text, out Dir d))
                                 {
@@ -266,7 +273,7 @@ namespace Lockstep.Sim
                             instrs.Add(new Instr(op, default, symbols.Lock(args[0].Text), default, line));
                         break;
 
-                    default: // GRAB, DROP, HALT
+                    default: // HALT
                         instrs.Add(new Instr(op, default, 0, default, line));
                         break;
                 }
@@ -364,8 +371,6 @@ namespace Lockstep.Sim
         {
             switch (op)
             {
-                case Op.Grab:
-                case Op.Drop:
                 case Op.Halt:
                 case Op.End:
                     return 0;
@@ -384,6 +389,8 @@ namespace Lockstep.Sim
             {
                 case Op.Move: return "MOVE N|E|S|W [tiles]";
                 case Op.Wait: return "WAIT ticks";
+                case Op.Grab: return "GRAB [N|E|S|W]";
+                case Op.Drop: return "DROP [N|E|S|W]";
                 case Op.Repeat: return "REPEAT [times] ... END";
                 case Op.Jmp: return "JMP label";
                 case Op.Jif: return "JIF condition label";
@@ -441,9 +448,9 @@ namespace Lockstep.Sim
 
             if (body == "HELD") { cond = new Condition(ConditionKind.Held, 0, negated); return true; }
             if (body == "CRATE") { cond = new Condition(ConditionKind.Crate, 0, negated); return true; }
-            if (body == "BLOCKED" || body == "ON")
+            if (body == "BLOCKED" || body == "ON" || body == "SAFE")
             {
-                cond = new Condition(body == "ON" ? ConditionKind.On : ConditionKind.Blocked, 0, negated);
+                cond = new Condition(body == "ON" ? ConditionKind.On : body == "SAFE" ? ConditionKind.Safe : ConditionKind.Blocked, 0, negated);
                 needsOperand = true;
                 return true;
             }

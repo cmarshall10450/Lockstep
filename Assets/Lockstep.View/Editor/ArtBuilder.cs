@@ -15,7 +15,7 @@ namespace Lockstep.View.Editor
     /// Lockstep ▸ Rebuild Art after changing anything here. Existing assets are updated in place,
     /// so their GUIDs (and every reference to them) survive a rebuild.
     /// </summary>
-    static class ArtBuilder
+    static partial class ArtBuilder
     {
         const string ArtDir = "Assets/Art";
         const string MeshDir = ArtDir + "/Meshes";
@@ -47,7 +47,7 @@ namespace Lockstep.View.Editor
         {
             public readonly Material Paint, Dark, Metal, Visor, CrateBody, CrateFrame, Floor, Wall, WallCap,
                 InputBase, OutputBase, GlowGreen, GlowBlue, GlowRed, Plinth,
-                Hazard, Ground, Walkway, Steel, Pipe, PipeCopper, BarrelRed, BarrelBlue, Wood, Cardboard, Belt, Tread, GlowAmber;
+                Hazard, Ground, Walkway, Steel, Pipe, PipeCopper, BarrelRed, BarrelBlue, Wood, Cardboard, Belt, Tread, GlowAmber, RackOrange, MachineBody;
 
             public Materials()
             {
@@ -97,6 +97,9 @@ namespace Lockstep.View.Editor
                 Belt = Lit("Belt", new Color(0.55f, 0.55f, 0.58f), 0.15f, 0f, null, rubber, T(2f), Vector2.zero, 0.7f);
                 // Track treads: ridges every ~3.5 cm along the loop, one texture width across.
                 Tread = Lit("Tread", new Color(0.62f, 0.62f, 0.66f), 0.18f, 0f, null, rubber, new Vector2(1f, 3.6f), Vector2.zero, 0.9f);
+                // Pallet-racking orange and machine teal: factory paint over the painted-metal texture.
+                RackOrange = Lit("RackOrange", new Color(0.96f, 0.46f, 0.1f), 0.42f, 0.3f, null, paint, T(1.4f), Vector2.zero, 0.7f);
+                MachineBody = Lit("MachineBody", new Color(0.2f, 0.45f, 0.52f), 0.45f, 0.35f, null, paint, T(1.2f), Vector2.zero, 0.8f);
                 GlowAmber = Lit("GlowAmber", new Color(0.4f, 0.2f, 0.02f), 0.6f, 0f, new Color(3.2f, 1.6f, 0.15f));
             }
 
@@ -687,6 +690,7 @@ namespace Lockstep.View.Editor
             art.InputPad = BuildInputPad(m);
             art.OutputPad = BuildOutputPad(m);
             art.Crane = BuildCrane(m).GetComponent<Crane>();
+            BuildComponents(m, art);
             art.Fan = BuildFan(m);
             art.Plinth = Simple("Plinth", SaveMesh(Plinth()), m.Plinth);
             art.FailMarker = Simple("FailMarker", SaveMesh(FailMarker()), m.GlowRed);
@@ -774,6 +778,15 @@ namespace Lockstep.View.Editor
             view.AntennaVisorSlot = 1;
             view.BeaconLamp = Part("Beacon Lamp", upper, BeaconAt + new Vector3(0f, 0.012f, 0f), SaveMesh(BeaconLamp()), m.GlowAmber);
             view.BeaconRenderer = view.BeaconLamp.GetComponent<Renderer>();
+            // Tools ride clipped to the cab's sides, lying along the robot.
+            view.ToolMounts = new Transform[2];
+            for (int i = 0; i < 2; i++)
+            {
+                int side = i == 0 ? -1 : 1;
+                Transform mount = Child("Tool Mount " + (i == 0 ? "L" : "R"), upper, new Vector3(side * 0.24f, 0.36f, 0.17f));
+                mount.localRotation = Quaternion.Euler(90f, 0f, side * 90f);
+                view.ToolMounts[i] = mount;
+            }
 
             return SavePrefab(robot, PrefabDir + "/Robot.prefab");
         }

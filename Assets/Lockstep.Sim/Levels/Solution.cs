@@ -110,6 +110,8 @@ namespace Lockstep.Sim
         public static CompiledSolution Compile(LevelDef level, Solution solution)
         {
             var compiled = new CompiledSolution { Symbols = new SymbolTable(), Programs = new RobotProgram[level.RobotCount] };
+            // Tools are locks that exist whether or not the code names them (outputs can need them).
+            foreach (RackSpec rack in level.Racks) compiled.Symbols.Lock(rack.Tool);
             if (solution.Sources.Count > level.RobotCount)
             {
                 for (int i = level.RobotCount; i < solution.Sources.Count; i++)
