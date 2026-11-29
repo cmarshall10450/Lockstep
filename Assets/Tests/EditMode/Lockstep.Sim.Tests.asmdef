@@ -1,0 +1,22 @@
+{
+    "name": "Lockstep.Sim.Tests",
+    "rootNamespace": "Lockstep.Sim.Tests",
+    "references": [
+        "Lockstep.Sim"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

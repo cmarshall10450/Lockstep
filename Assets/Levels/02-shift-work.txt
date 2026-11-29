@@ -1,0 +1,14 @@
+id: 02-shift-work
+title: Shift Work
+brief: Six crates this time. JMP jumps back to a label so you don't have to write it out six times.
+allow: MOVE GRAB DROP JMP HALT
+tests: 1
+tick-limit: 500
+
+map:
+#######
+#A1..Z#
+#######
+
+input A: values 3 1 4 1 5 9
+output Z: accept all

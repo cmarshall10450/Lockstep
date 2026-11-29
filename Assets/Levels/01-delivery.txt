@@ -1,0 +1,15 @@
+id: 01-delivery
+title: Delivery
+brief: Carry the crate from input A to output Z.
+brief: GRAB picks up whatever is on your tile. DROP puts it down.
+allow: MOVE GRAB DROP
+tests: 1
+tick-limit: 200
+
+map:
+#######
+#A1..Z#
+#######
+
+input A: values 7
+output Z: accept all

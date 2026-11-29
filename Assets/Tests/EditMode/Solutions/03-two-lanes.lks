@@ -1,0 +1,28 @@
+@1
+MOVE W
+loop:
+  GRAB
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  DROP
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  JMP loop
+@2
+MOVE W
+loop:
+  GRAB
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  DROP
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  JMP loop

@@ -1,0 +1,52 @@
+@1
+MOVE N
+loop:
+  GRAB
+  LOCK bridge
+  MOVE S
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE S
+  DROP
+  MOVE N
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE N
+  UNLOCK bridge
+  JMP loop
+@2
+MOVE N
+loop:
+  GRAB
+  LOCK bridge
+  MOVE S
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE S
+  DROP
+  MOVE N
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE N
+  UNLOCK bridge
+  JMP loop

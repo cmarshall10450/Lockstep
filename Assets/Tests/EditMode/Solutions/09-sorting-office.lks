@@ -1,0 +1,19 @@
+@1
+loop:
+  MOVE N
+  GRAB
+  MOVE S
+  JIF >5 big
+  MOVE W
+  MOVE W
+  DROP
+  MOVE E
+  MOVE E
+  JMP loop
+big:
+  MOVE E
+  MOVE E
+  DROP
+  MOVE W
+  MOVE W
+  JMP loop

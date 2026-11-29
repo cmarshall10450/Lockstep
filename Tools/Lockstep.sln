@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lockstep.Sim", "Lockstep.Sim\Lockstep.Sim.csproj", "{3FB9C2D4-3B5D-4B6E-BC4C-9E359AE4DF74}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lockstep.Sim.Tests", "Lockstep.Sim.Tests\Lockstep.Sim.Tests.csproj", "{13401F86-6F6C-43AB-B073-20B98B5FFF9D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lockstep.Cli", "Lockstep.Cli\Lockstep.Cli.csproj", "{1B163165-38C2-427A-9309-87355ED9E650}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3FB9C2D4-3B5D-4B6E-BC4C-9E359AE4DF74}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3FB9C2D4-3B5D-4B6E-BC4C-9E359AE4DF74}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3FB9C2D4-3B5D-4B6E-BC4C-9E359AE4DF74}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3FB9C2D4-3B5D-4B6E-BC4C-9E359AE4DF74}.Release|Any CPU.Build.0 = Release|Any CPU
+		{13401F86-6F6C-43AB-B073-20B98B5FFF9D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{13401F86-6F6C-43AB-B073-20B98B5FFF9D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{13401F86-6F6C-43AB-B073-20B98B5FFF9D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{13401F86-6F6C-43AB-B073-20B98B5FFF9D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1B163165-38C2-427A-9309-87355ED9E650}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1B163165-38C2-427A-9309-87355ED9E650}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1B163165-38C2-427A-9309-87355ED9E650}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1B163165-38C2-427A-9309-87355ED9E650}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

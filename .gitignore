@@ -1,0 +1,27 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+# Unity-generated IDE files at the project root (the Tools/ projects are hand-written and kept)
+/*.csproj
+/*.sln
+/*.slnx
+.vs/
+.idea/
+.vscode/
+
+# dotnet build output for Tools/
+Tools/**/bin/
+Tools/**/obj/
+TestResults/

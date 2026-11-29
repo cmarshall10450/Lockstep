@@ -1,0 +1,26 @@
+@1
+MOVE W
+loop:
+  GRAB          ; blocks until a crate arrives
+  MOVE E
+  MOVE E
+  MOVE E
+  DROP
+  MOVE W
+  SIGNAL ready  ; crate is down and I'm off the tile
+  MOVE W
+  MOVE W
+  JMP loop
+@2
+MOVE W
+loop:
+  AWAIT ready
+  MOVE W
+  GRAB
+  MOVE E
+  MOVE E
+  MOVE E
+  DROP
+  MOVE W
+  MOVE W
+  JMP loop

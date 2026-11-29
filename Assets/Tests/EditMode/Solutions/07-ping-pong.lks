@@ -1,0 +1,36 @@
+@1
+MOVE W
+loop:
+  GRAB
+  MOVE E
+  MOVE E
+  AWAIT free    ; handoff tile is clear
+  MOVE E
+  DROP
+  MOVE W
+  SIGNAL ready
+  MOVE W
+  MOVE W
+  JMP loop
+@2
+SIGNAL free     ; the tile starts empty
+loop:
+  AWAIT ready
+  MOVE W
+  GRAB
+  MOVE E
+  SIGNAL free
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  MOVE E
+  DROP
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  MOVE W
+  JMP loop

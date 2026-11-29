@@ -1,0 +1,72 @@
+# Lockstep
+
+A puzzle game about concurrency. You program a small crew of robots on a factory floor. Every robot runs its own program at the same time, one instruction per tick. Moving one robot is easy. The puzzles come from getting several of them to share space and hand things to each other without crashing or getting stuck.
+
+This repo currently holds **step 1: the simulation**. That's the language, the tick engine, nine levels and a test suite, all in plain C# with no Unity dependency. Rendering, the code editor and the debugger UI come next.
+
+## Layout
+
+```
+Assets/
+  Lockstep.Sim/            the simulation (asmdef: noEngineReferences)
+    Lang/                  compiler: source text -> instructions, with positioned errors
+    Core/                  Simulation, MoveResolver, SimState, BoardPrinter, XorShift
+    Levels/                LevelDef, LevelParser, TestCase, Solution, Evaluator (scoring)
+  Levels/                  01-delivery.txt ... 09-sorting-office.txt
+  Tests/EditMode/          NUnit tests + reference solutions (Solutions/*.lks)
+Tools/
+  Lockstep.Sim/            builds the same sim source outside Unity (netstandard2.1, C# 9)
+  Lockstep.Sim.Tests/      runs Assets/Tests/EditMode with `dotnet test`
+  Lockstep.Cli/            console runner
+docs/RULES.md              the full rules spec
+```
+
+The simulation has `noEngineReferences: true`, so the compiler won't let it touch `UnityEngine`. That buys three things:
+- The same code can verify leaderboard submissions headlessly.
+- Tests run in milliseconds.
+- Every machine gets the same result, which replays and leaderboards depend on.
+
+## Running without Unity
+
+You need the .NET 8 SDK.
+
+```sh
+dotnet test Tools/Lockstep.Sim.Tests
+
+dotnet run --project Tools/Lockstep.Cli -- show Assets/Levels/06-rush-hour.txt
+dotnet run --project Tools/Lockstep.Cli -- run  Assets/Levels/06-rush-hour.txt Assets/Tests/EditMode/Solutions/06-rush-hour.lks --case 1 --trace
+dotnet run --project Tools/Lockstep.Cli -- eval Assets/Levels/06-rush-hour.txt Assets/Tests/EditMode/Solutions/06-rush-hour.lks
+```
+
+Try running the timing-based Handoff solution against Rush Hour. It passes case 0 and fails the jittered ones, which is the point of that level:
+
+```sh
+dotnet run --project Tools/Lockstep.Cli -- eval Assets/Levels/06-rush-hour.txt Assets/Tests/EditMode/Solutions/05-handoff.lks
+```
+
+## Opening in Unity
+
+1. In Unity Hub, choose **Add project from disk** and pick this folder. Open it with Unity 6.
+2. Unity generates `ProjectSettings/` and `Packages/` on first open. Commit those.
+3. Run the tests under **Window → General → Test Runner → EditMode**. These are the same tests `dotnet test` runs.
+
+## Levels
+
+| # | Level | Teaches |
+|---|---|---|
+| 1 | Delivery | `MOVE`, `GRAB`, `DROP` |
+| 2 | Shift Work | Loops with `JMP` |
+| 3 | Two Lanes | Two robots running in parallel |
+| 4 | Crossroads | Collisions; staggering with `WAIT` |
+| 5 | Handoff | Coordinating by timing |
+| 6 | Rush Hour | Arrival times vary, so timing breaks: `SIGNAL`/`AWAIT` |
+| 7 | Ping-Pong | Two-way signalling; priming a signal to avoid deadlock |
+| 8 | One-Lane Bridge | `LOCK`/`UNLOCK` |
+| 9 | Sorting Office | Branching with `JIF` |
+
+## Next steps
+
+- Greybox Unity view: a `BoardView` that builds tiles from a `LevelDef`, and `RobotView`s that interpolate between `Simulation.History` snapshots. Timeline scrubbing is just indexing into that history.
+- Code editor (UI Toolkit) with squiggles from `Diagnostic` line, column and length.
+- Debugger: per-robot swimlanes, plus a wait-graph overlay from `Failure.WaitGraph`.
+- More levels: tool shortage (lock ordering), bounded buffers, pipelines.

@@ -1,0 +1,14 @@
+id: 05-handoff
+title: Handoff
+brief: Robot 1 can't reach Z and robot 2 can't reach A. Meet in the middle.
+allow: MOVE GRAB DROP JMP WAIT HALT
+tests: 3
+tick-limit: 500
+
+map:
+#########
+#A1...2Z#
+#########
+
+input A: random 5 1..9
+output Z: ordered

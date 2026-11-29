@@ -1,0 +1,15 @@
+id: 06-rush-hour
+title: Rush Hour
+brief: Same floor, but crates now turn up at unpredictable times.
+brief: SIGNAL name tells another robot something happened. AWAIT name waits until it does.
+allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT
+tests: 3
+tick-limit: 800
+
+map:
+#########
+#A1...2Z#
+#########
+
+input A: random 5 1..9; gap 3..14
+output Z: ordered

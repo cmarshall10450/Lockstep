@@ -1,0 +1,16 @@
+id: 09-sorting-office
+title: Sorting Office
+brief: Big crates (6 and up) go to Z, small ones to Y.
+brief: JIF >5 label jumps only if the crate you're carrying is bigger than 5.
+allow: MOVE GRAB DROP JMP WAIT HALT JIF
+tests: 3
+tick-limit: 500
+
+map:
+###A###
+#Y.1.Z#
+#######
+
+input A: random 8 1..9
+output Z: accept >5
+output Y: accept <6

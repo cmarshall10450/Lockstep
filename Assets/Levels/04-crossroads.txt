@@ -1,0 +1,19 @@
+id: 04-crossroads
+title: Crossroads
+brief: The lanes cross. Two robots on the same tile is a crash.
+brief: WAIT n does nothing for n ticks.
+allow: MOVE GRAB DROP JMP WAIT HALT
+tests: 3
+tick-limit: 500
+
+map:
+###B###
+###2###
+#A1..Z#
+###.###
+###Y###
+
+input A: random 4 1..9
+input B: random 4 1..9
+output Z: accept all
+output Y: accept all
