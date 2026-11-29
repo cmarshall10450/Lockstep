@@ -1328,3 +1328,30 @@
     font-size: 12px;
     white-space: normal;
 }
+/* ---- keyboard list ---- */
+
+.shortcut-list {
+    margin: 4px 0 2px 0;
+}
+.shortcut {
+    flex-direction: row;
+    margin-bottom: 2px;
+}
+.shortcut__keys {
+    width: 200px;
+    color: #C792EA;
+    -unity-font-style: bold;
+    font-size: 12px;
+}
+.shortcut__what {
+    color: var(--text);
+    font-size: 12px;
+}
+/* Chips never wrap their text (a chip with a NEW tag is a row of two labels). */
+.op-chip {
+    flex-shrink: 0;
+}
+.op-chip > Label {
+    white-space: nowrap;
+    flex-shrink: 0;
+}

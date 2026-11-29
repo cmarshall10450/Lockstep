@@ -17,8 +17,6 @@ namespace Lockstep.View
         const string Indent = "  ";
 
         public event Action<string> Changed;
-        /// <summary>Ctrl+Enter inside the editor.</summary>
-        public event Action RunRequested;
 
         /// <summary>When on (a workshop tool), clicking a line number sets or clears a breakpoint.</summary>
         public bool BreakpointsEnabled
@@ -232,13 +230,30 @@ namespace Lockstep.View
             Changed?.Invoke(text);
         }
 
+        /// <summary>
+        /// Keys the game uses for running while you type: function keys, and Ctrl with Enter,
+        /// [ ] or the up and down arrows. None of them type anything, so code is never changed.
+        /// </summary>
+        static bool IsRunShortcut(KeyDownEvent evt)
+        {
+            KeyCode k = evt.keyCode;
+            if (k >= KeyCode.F1 && k <= KeyCode.F15) return true;
+            if (!(evt.ctrlKey || evt.commandKey)) return false;
+            if (k == KeyCode.Return || k == KeyCode.KeypadEnter || k == KeyCode.LeftBracket || k == KeyCode.RightBracket
+                || k == KeyCode.UpArrow || k == KeyCode.DownArrow) return true;
+            // The character half of Ctrl+[ and Ctrl+] (some layouts send control codes).
+            char c = evt.character;
+            return c == '[' || c == ']' || c == '\u001b' || c == '\u001d';
+        }
+
         void OnKeyDown(KeyDownEvent evt)
         {
-            if ((evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter) && (evt.ctrlKey || evt.commandKey))
+            // Run controls (Ctrl+Enter, Ctrl+[ and so on) are read by the game from the keyboard
+            // directly, so they work while typing; here they're only kept away from the text.
+            if (IsRunShortcut(evt))
             {
                 evt.StopImmediatePropagation();
                 focusController?.IgnoreEvent(evt);
-                RunRequested?.Invoke();
                 return;
             }
             if (evt.keyCode == KeyCode.Tab || evt.character == '\t')

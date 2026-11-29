@@ -86,6 +86,24 @@ The UI has no default Unity theme (`LockstepTheme.tss` is empty), so `LockstepUI
 - **Levels:** in the editor the game reads `Assets/Levels` directly. A build has no `Assets` folder, so `LevelsBuildStep` (in `Assets/Lockstep.View/Editor`) copies the level files into `Assets/StreamingAssets/Levels` just before each build and deletes the copy afterwards. `Assets/Levels` stays the only copy in the repo.
 - **Platforms:** level files are read with plain file IO, which works for desktop builds. Android and WebGL keep StreamingAssets inside the package and would need `UnityWebRequest` or `TextAsset`s.
 
+## Keyboard
+
+Run controls work even while you are typing code, and never change it: the code editor swallows them before the text field sees them.
+
+| Keys | Does |
+|---|---|
+| F5 or Ctrl+Enter | Run the selected test case |
+| Ctrl+Shift+Enter | Submit |
+| F6 | Play / pause |
+| F7 or Ctrl+[ | Step back one tick |
+| F8 or Ctrl+] | Step forward one tick |
+| F9 | Back to the start |
+| Ctrl+Up / Ctrl+Down | Faster / slower |
+
+When not typing: Space plays or pauses, the arrows step, L opens the floor plan, M the manual, Esc closes a panel. Settings lists them too.
+
+Every panel can be dragged: robot windows by their title bars, the manual and dialogs by their titles, the level card, results and status box anywhere on them. Settings > Windows puts them all back.
+
 ## Progression
 
 `Assets/Levels/campaign.cfg` puts the levels into five chapters (First Shift, Timing, Sharing, Machines, Capstone). Only a passing **Submit** (visible cases plus a hidden one) counts as solving a level. A chapter opens when the chapters it comes after each have at most one level unsolved, and inside a chapter a level opens when at most one level before it is unsolved, so being stuck on one puzzle never blocks the rest (a test checks this for every level). Progress, best scores and read manual pages are saved in `progress.txt` under Unity's persistent data path.

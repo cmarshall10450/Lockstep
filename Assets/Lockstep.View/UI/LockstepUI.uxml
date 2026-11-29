@@ -37,8 +37,8 @@
       </ui:VisualElement>
 
       <ui:VisualElement class="action-row">
-        <ui:Button name="runButton" class="action-button action-button--run" text="Run" tooltip="Simulate this test case (Ctrl+Enter)" />
-        <ui:Button name="submitButton" class="action-button action-button--submit" text="Submit" tooltip="Run every case plus a hidden one and score the solution" />
+        <ui:Button name="runButton" class="action-button action-button--run" text="Run" tooltip="Simulate this test case (F5 or Ctrl+Enter)" />
+        <ui:Button name="submitButton" class="action-button action-button--submit" text="Submit" tooltip="Run every case plus a hidden one and score the solution (Ctrl+Shift+Enter)" />
       </ui:VisualElement>
     </ui:VisualElement>
 
@@ -162,6 +162,17 @@
           <ui:Button name="fontReset" class="text-button font-reset" text="Default" />
         </ui:VisualElement>
         <ui:Label name="fontPreview" class="font-preview" text="loop: MOVE E   ; preview" />
+
+        <ui:Label class="settings-heading" text="KEYBOARD" />
+        <ui:Label class="settings-note" text="These work even while you're typing code, and never change it:" />
+        <ui:VisualElement name="shortcutList" class="shortcut-list" />
+        <ui:Label class="settings-note" text="When you're not typing: Space plays or pauses, the arrow keys step, L opens the floor plan, M the manual, Esc closes a panel." />
+
+        <ui:Label class="settings-heading" text="WINDOWS" />
+        <ui:VisualElement class="font-row">
+          <ui:Button name="resetLayout" class="text-button font-reset" text="Reset window positions" />
+          <ui:Label class="settings-note" text="Drag any panel by its title or background." />
+        </ui:VisualElement>
 
         <ui:Label class="settings-heading" text="PROGRESS" />
         <ui:VisualElement name="unlockModes" class="segmented settings-row" />

@@ -14,7 +14,6 @@ namespace Lockstep.View
         public const float MinWidth = 300f, MinHeight = 200f;
 
         public event Action<string> Changed;
-        public event Action RunRequested;
         public event Action Closed;
 
         public int Robot { get; }
@@ -50,7 +49,6 @@ namespace Lockstep.View
             Editor = new CodeEditor();
             Editor.SetFont(codeFont);
             Editor.Changed += text => Changed?.Invoke(text);
-            Editor.RunRequested += () => RunRequested?.Invoke();
             Add(Editor);
 
             diagnostics = new ScrollView();

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Lockstep.Sim;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -25,6 +26,18 @@ namespace Lockstep.View
         /// <summary>A level picked on the floor plan, by index.</summary>
         public event Action<int> LevelChosen;
         public event Action OpenLevels, ResultsNext, OpenWorkshop, RandomCase;
+
+        /// <summary>The run shortcuts, shown in Settings. Keep in step with LockstepGame.HandleKeys.</summary>
+        public static readonly (string Keys, string What)[] Shortcuts =
+        {
+            ("F5  or  Ctrl+Enter", "Run the selected test case"),
+            ("Ctrl+Shift+Enter", "Submit"),
+            ("F6", "Play / pause"),
+            ("F7  or  Ctrl+[", "Step back one tick"),
+            ("F8  or  Ctrl+]", "Step forward one tick"),
+            ("F9", "Back to the start"),
+            ("Ctrl+Up / Ctrl+Down", "Faster / slower"),
+        };
         /// <summary>A paint job picked in the workshop, by index into BoardArt.PaintJobs.</summary>
         public event Action<int> PaintJobChosen;
         /// <summary>A manual page was shown (so it no longer counts as unread).</summary>
@@ -132,10 +145,10 @@ namespace Lockstep.View
             root.Q<Button>("resultsClose").clicked += HideResults;
             root.Q<Button>("resetView").clicked += () => ResetView?.Invoke();
 
-            AddTransport(Icon.Shape.Rewind, "Back to the start", () => Rewind?.Invoke(), false);
-            AddTransport(Icon.Shape.StepBack, "Step back one tick (←)", () => StepBack?.Invoke(), false);
-            playIcon = AddTransport(Icon.Shape.Play, "Play / pause (Space)", () => PlayPause?.Invoke(), true);
-            AddTransport(Icon.Shape.StepForward, "Step forward one tick (→)", () => StepForward?.Invoke(), false);
+            AddTransport(Icon.Shape.Rewind, "Back to the start (F9)", () => Rewind?.Invoke(), false);
+            AddTransport(Icon.Shape.StepBack, "Step back one tick (F7, Ctrl+[ or ←)", () => StepBack?.Invoke(), false);
+            playIcon = AddTransport(Icon.Shape.Play, "Play / pause (F6 or Space)", () => PlayPause?.Invoke(), true);
+            AddTransport(Icon.Shape.StepForward, "Step forward one tick (F8, Ctrl+] or →)", () => StepForward?.Invoke(), false);
 
             for (int i = 0; i < SpeedNames.Length; i++)
             {
@@ -228,6 +241,28 @@ namespace Lockstep.View
             waitsLabel.AddToClassList("waits");
             root.Q("statusPanel").Add(waitsLabel);
             waitsLabel.style.display = DisplayStyle.None;
+
+            // Every panel can be dragged: by its title bar where it has scrolling content, by
+            // its background otherwise. Robot windows have their own title-bar dragger.
+            PanelDragger.Attach(levelCard);
+            PanelDragger.Attach(results);
+            PanelDragger.Attach(root.Q("statusPanel"));
+            PanelDragger.Attach(manual, manual.Q(className: "settings-header"));
+            foreach (VisualElement modal in new[] { settingsModal, levelSelect, workshopModal })
+            {
+                VisualElement card = modal.Children().FirstOrDefault();
+                PanelDragger.Attach(card, card?.Q(className: "settings-header"));
+            }
+            root.Q<Button>("resetLayout").clicked += ResetLayout;
+            var shortcutList = root.Q("shortcutList");
+            foreach (var (keys, what) in Shortcuts)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("shortcut");
+                row.Add(Styled(new Label(keys), "shortcut__keys"));
+                row.Add(Styled(new Label(what), "shortcut__what"));
+                shortcutList.Add(row);
+            }
 
             resultsUnlocks = root.Q("resultsUnlocks");
             resultsNext = root.Q<Button>("resultsNext");
@@ -569,7 +604,6 @@ namespace Lockstep.View
                 int robot = r;
                 var w = new RobotWindow(r, art.RobotColor(r), codeFont);
                 w.Changed += text => CodeChanged?.Invoke(robot, text);
-                w.RunRequested += () => Run?.Invoke();
                 w.Closed += RefreshChips;
                 if (settings != null) w.Editor.SetFontSize(settings.EditorFontSize);
                 w.Editor.BreakpointsEnabled = toolBreakpoints;
@@ -642,6 +676,14 @@ namespace Lockstep.View
         {
             for (int i = 0; i < cases.Count; i++) cases[i].EnableInClassList("segment--selected", i == index);
             randomCaseButton?.EnableInClassList("segment--selected", index < 0);
+        }
+
+        /// <summary>Puts every panel and robot window back where it starts.</summary>
+        public void ResetLayout()
+        {
+            PanelDragger.ResetAll();
+            windowRects.Clear();
+            for (int r = 0; r < windows.Count; r++) windows[r].Place(DefaultWindowRect(r, windows.Count));
         }
 
         // ---- workshop tools ----

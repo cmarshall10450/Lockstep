@@ -354,6 +354,10 @@ namespace Lockstep.View
                 if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.L)) ui.HideLevelSelect();
                 return;
             }
+            // Run controls: function keys and Ctrl combinations. They type nothing (the code
+            // editor swallows them), so they work while you're typing. List: GameUI.Shortcuts.
+            if (RunShortcuts()) return;
+
             if (ui.IsTyping) return;
             if (Input.GetKeyDown(KeyCode.L)) { ShowFloorPlan(); return; }
             if (Input.GetKeyDown(KeyCode.M)) { ui.ToggleManual(); return; }
@@ -362,6 +366,33 @@ namespace Lockstep.View
             else if (Input.GetKeyDown(KeyCode.RightArrow)) playback.StepForward();
             else if (Input.GetKeyDown(KeyCode.LeftArrow)) playback.StepBack();
             else if (Input.GetKeyDown(KeyCode.Escape) && ui.ResultsOpen) ui.HideResults();
+        }
+
+        /// <summary>Handles one run shortcut if pressed this frame. True if one was.</summary>
+        bool RunShortcuts()
+        {
+            if (playback == null) return false;
+            bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)
+                || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
+            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool enter = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+
+            if (ctrl && shift && enter) Submit();
+            else if (Input.GetKeyDown(KeyCode.F5) || (ctrl && enter)) Run();
+            else if (Input.GetKeyDown(KeyCode.F6)) PlayPause();
+            else if (Input.GetKeyDown(KeyCode.F7) || (ctrl && Input.GetKeyDown(KeyCode.LeftBracket))) playback.StepBack();
+            else if (Input.GetKeyDown(KeyCode.F8) || (ctrl && Input.GetKeyDown(KeyCode.RightBracket))) playback.StepForward();
+            else if (Input.GetKeyDown(KeyCode.F9)) { playback.Playing = false; playback.Seek(0); }
+            else if (ctrl && Input.GetKeyDown(KeyCode.UpArrow)) SetSpeed(speedIndex + 1);
+            else if (ctrl && Input.GetKeyDown(KeyCode.DownArrow)) SetSpeed(speedIndex - 1);
+            else return false;
+            return true;
+        }
+
+        void SetSpeed(int index)
+        {
+            speedIndex = Mathf.Clamp(index, 0, Speeds.Length - 1);
+            ui.SelectSpeed(speedIndex);
         }
 
         int lastFrame;
