@@ -170,14 +170,10 @@ namespace Lockstep.View
         {
             if (codeStyle != null) return;
             codeStyle = new GUIStyle(GUI.skin.textArea) { fontSize = 15, wordWrap = false };
-            try
-            {
-                codeStyle.font = Font.CreateDynamicFontFromOSFont(new[] { "Menlo", "Consolas", "DejaVu Sans Mono", "Courier New" }, 15);
-            }
-            catch (Exception)
-            {
-                // Keep the default font.
-            }
+            // Ask only for a font this machine has. Passing a missing name (Menlo on Windows)
+            // logs a warning every frame and garbles the text area.
+            string mono = FirstInstalledFont("Consolas", "Menlo", "DejaVu Sans Mono", "Courier New");
+            if (mono != null) codeStyle.font = Font.CreateDynamicFontFromOSFont(mono, 15);
             wrapStyle = new GUIStyle(GUI.skin.label) { wordWrap = true };
             titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             errorStyle = new GUIStyle(wrapStyle);
@@ -332,6 +328,14 @@ namespace Lockstep.View
                 else GUILayout.Label(name + ": " + c.Failure, errorStyle);
             }
             if (evaluation.Passed) GUILayout.Label("Score: " + evaluation.Score, goodStyle);
+        }
+
+        static string FirstInstalledFont(params string[] names)
+        {
+            var installed = new HashSet<string>(Font.GetOSInstalledFontNames(), StringComparer.OrdinalIgnoreCase);
+            foreach (string name in names)
+                if (installed.Contains(name)) return name;
+            return null;
         }
 
         static IEnumerable<string> SortedOps(LevelDef level)

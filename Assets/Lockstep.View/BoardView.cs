@@ -21,8 +21,9 @@ namespace Lockstep.View
 
         static readonly Color WallColor = new Color(0.32f, 0.34f, 0.38f);
         static readonly Color FloorColor = new Color(0.78f, 0.79f, 0.8f);
-        static readonly Color InputColor = new Color(0.45f, 0.75f, 0.45f);
-        static readonly Color OutputColor = new Color(0.45f, 0.6f, 0.9f);
+        // Darker than the robot colours so a robot standing on an input or output still stands out.
+        static readonly Color InputColor = new Color(0.25f, 0.5f, 0.3f);
+        static readonly Color OutputColor = new Color(0.28f, 0.32f, 0.55f);
         static readonly Color FailColor = new Color(0.9f, 0.15f, 0.15f);
 
         /// <summary>A body and the label that floats above it.</summary>
@@ -76,23 +77,25 @@ namespace Lockstep.View
                     Color color = kind == TileKind.Input ? InputColor : kind == TileKind.Output ? OutputColor : FloorColor;
                     Block(PrimitiveType.Cube, Cell(p, -0.05f), new Vector3(0.96f, 0.1f, 0.96f), color, kind.ToString());
 
+                    // Tile names go in the top-left corner, outside the robot's footprint,
+                    // so a robot standing on the tile doesn't hide them.
                     if (kind == TileKind.Input)
                     {
-                        Label(level.Inputs[level.InputIndexAt(p)].Id.ToString(), Cell(p, 0.01f) + new Vector3(-0.32f, 0, 0.32f), 0.5f, Color.white);
+                        Label(level.Inputs[level.InputIndexAt(p)].Id.ToString(), Cell(p, 0.01f) + TileCorner, 0.3f, Color.white, TextAnchor.UpperLeft);
                     }
                     else if (kind == TileKind.Output)
                     {
                         OutputSpec spec = level.Outputs[level.OutputIndexAt(p)];
                         string text = spec.Id.ToString();
                         if (spec.Accept.Kind != FilterKind.All) text += " " + spec.Accept;
-                        Label(text, Cell(p, 0.01f), 0.55f, Color.white);
+                        Label(text, Cell(p, 0.01f) + TileCorner, 0.3f, Color.white, TextAnchor.UpperLeft);
                     }
                 }
             }
 
             inputCounts = new TextMesh[level.Inputs.Length];
             for (int i = 0; i < level.Inputs.Length; i++)
-                inputCounts[i] = Label("", Cell(level.Inputs[i].Pos, 0.9f) + new Vector3(0.3f, 0, -0.3f), 0.45f, Color.black);
+                inputCounts[i] = Label("", Cell(level.Inputs[i].Pos, 0.01f) + new Vector3(0.44f, 0, -0.44f), 0.3f, Color.white, TextAnchor.LowerRight);
 
             robots = new Piece[level.RobotCount];
             for (int r = 0; r < robots.Length; r++)
@@ -127,6 +130,9 @@ namespace Lockstep.View
             {
                 Vec2 pos = pb.RobotPosition(r);
                 robots[r].Place(Cell(pos, 0.3f));
+                // A carried crate sits on the robot and shows its own value; the robot's number would print on top of it.
+                bool carrying = pb.HasRun && pb.Shown.Robots[r].IsHolding;
+                if (robots[r].Label.gameObject.activeSelf == carrying) robots[r].Label.gameObject.SetActive(!carrying);
                 Color color = RobotColors[r % RobotColors.Length];
                 if (failure != null && System.Array.IndexOf(failure.Robots, r) >= 0) color = FailColor;
                 else if (pb.HasRun && pb.Shown.Robots[r].Halted) color = Color.Lerp(color, Color.gray, 0.6f);
@@ -163,6 +169,8 @@ namespace Lockstep.View
             if (showMarker) failMarker.transform.localPosition = Cell(failure.Position, 0.01f);
         }
 
+        static readonly Vector3 TileCorner = new Vector3(-0.44f, 0f, 0.44f);
+
         static Vector3 Cell(Int2 p, float height) => new Vector3(p.X, height, -p.Y);
 
         static Vector3 Cell(Vec2 p, float height) => new Vector3(p.X, height, -p.Y);
@@ -174,7 +182,17 @@ namespace Lockstep.View
             go.transform.SetParent(transform, false);
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
-            go.GetComponent<Renderer>().material.color = color;
+
+            // Matte, shadowless greybox: the default material is glossy enough to mirror the sky,
+            // which turns flat floor tiles into white-to-blue gradients, and shadows smear across tiles.
+            var renderer = go.GetComponent<Renderer>();
+            Material mat = renderer.material;
+            mat.color = color;
+            if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0f); // Built-in Standard
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0f); // URP Lit
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+
             Collider col = go.GetComponent<Collider>();
             if (col != null) Destroy(col);
             return go;
@@ -193,7 +211,7 @@ namespace Lockstep.View
         }
 
         /// <summary>Flat text facing a top-down camera. size is roughly the letter height in tiles.</summary>
-        TextMesh Label(string text, Vector3 pos, float size, Color color)
+        TextMesh Label(string text, Vector3 pos, float size, Color color, TextAnchor anchor = TextAnchor.MiddleCenter)
         {
             var go = new GameObject("Label");
             go.transform.SetParent(transform, false);
@@ -204,8 +222,8 @@ namespace Lockstep.View
             tm.font = font;
             tm.fontSize = 64;
             tm.characterSize = size * 10f / 64f;
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.alignment = TextAlignment.Center;
+            tm.anchor = anchor;
+            tm.alignment = TextAlignment.Left;
             tm.color = color;
             tm.text = text;
 
