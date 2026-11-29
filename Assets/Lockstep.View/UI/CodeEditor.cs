@@ -20,6 +20,24 @@ namespace Lockstep.View
         /// <summary>Ctrl+Enter inside the editor.</summary>
         public event Action RunRequested;
 
+        /// <summary>When on (a workshop tool), clicking a line number sets or clears a breakpoint.</summary>
+        public bool BreakpointsEnabled
+        {
+            get => breakpointsEnabled;
+            set
+            {
+                breakpointsEnabled = value;
+                gutter.pickingMode = value ? PickingMode.Position : PickingMode.Ignore;
+                RefreshBreakpoints();
+            }
+        }
+
+        /// <summary>Lines with a breakpoint (1-based).</summary>
+        public IReadOnlyCollection<int> Breakpoints => breakpoints;
+
+        readonly HashSet<int> breakpoints = new HashSet<int>();
+        bool breakpointsEnabled;
+
         readonly ScrollView scroll;
         readonly VisualElement gutter;
         readonly VisualElement stack;
@@ -186,6 +204,19 @@ namespace Lockstep.View
 
         public void FocusInput() => input.Focus();
 
+        public void ClearBreakpoints()
+        {
+            breakpoints.Clear();
+            RefreshBreakpoints();
+        }
+
+        void RefreshBreakpoints()
+        {
+            for (int i = 0; i < lineNumbers.Count; i++)
+                lineNumbers[i].EnableInClassList("code-line-number--break", breakpointsEnabled && breakpoints.Contains(i + 1));
+            gutter.tooltip = breakpointsEnabled ? "Click a line number to pause there" : "";
+        }
+
         static string Normalise(string text) => (text ?? string.Empty).Replace("\r\n", "\n").Replace("\t", Indent);
 
         void OnInput(ChangeEvent<string> evt)
@@ -281,8 +312,16 @@ namespace Lockstep.View
             foreach (char c in input.value) if (c == '\n') lines++;
             while (lineNumbers.Count < lines)
             {
-                var number = new Label((lineNumbers.Count + 1).ToString()) { pickingMode = PickingMode.Ignore };
+                int lineNo = lineNumbers.Count + 1;
+                var number = new Label(lineNo.ToString()) { pickingMode = PickingMode.Position };
                 number.AddToClassList("code-line-number");
+                number.RegisterCallback<PointerDownEvent>(e =>
+                {
+                    if (!breakpointsEnabled) return;
+                    if (!breakpoints.Remove(lineNo)) breakpoints.Add(lineNo);
+                    RefreshBreakpoints();
+                    e.StopPropagation(); // don't move the cursor to the end of the code
+                });
                 number.style.fontSize = gutterFontSize;
                 gutter.Add(number);
                 lineNumbers.Add(number);

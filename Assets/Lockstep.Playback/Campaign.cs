@@ -8,6 +8,16 @@ namespace Lockstep.Playback
         public CampaignFormatException(int line, string message) : base("campaign line " + line + ": " + message) { }
     }
 
+    /// <summary>
+    /// Extra conditions on one level (<c>needs 8 gold, after 10-stockroom</c>). A level with
+    /// conditions opens when its chapter is open and they hold, instead of by its place in the chapter.
+    /// </summary>
+    public sealed class LevelGate
+    {
+        public int Gold;
+        public readonly List<string> After = new List<string>();
+    }
+
     /// <summary>A group of levels built around one idea, played in order.</summary>
     public sealed class Chapter
     {
@@ -43,6 +53,10 @@ namespace Lockstep.Playback
         readonly List<Chapter> chapters = new List<Chapter>();
         readonly List<string> order = new List<string>();
         readonly Dictionary<string, Chapter> chapterOf = new Dictionary<string, Chapter>(StringComparer.Ordinal);
+        readonly Dictionary<string, LevelGate> gates = new Dictionary<string, LevelGate>(StringComparer.Ordinal);
+
+        /// <summary>A level's extra conditions, or null.</summary>
+        public LevelGate GateOf(string levelId) => gates.TryGetValue(levelId, out LevelGate g) ? g : null;
 
         public IReadOnlyList<Chapter> Chapters => chapters;
         /// <summary>Every level id, chapter by chapter.</summary>
@@ -96,15 +110,41 @@ namespace Lockstep.Playback
                 }
 
                 if (current == null) throw new CampaignFormatException(lineNo, "Levels must come after a 'chapter' line");
-                if (line.IndexOf(' ') >= 0) throw new CampaignFormatException(lineNo, "Expected one level id per line");
-                if (campaign.chapterOf.ContainsKey(line)) throw new CampaignFormatException(lineNo, "Level '" + line + "' is listed twice");
-                current.Levels.Add(line);
-                campaign.order.Add(line);
-                campaign.chapterOf[line] = current;
+                string id = line, conditions = null;
+                int space = line.IndexOfAny(new[] { ' ', '\t' });
+                if (space >= 0)
+                {
+                    id = line.Substring(0, space);
+                    conditions = line.Substring(space).Trim();
+                }
+                if (campaign.chapterOf.ContainsKey(id)) throw new CampaignFormatException(lineNo, "Level '" + id + "' is listed twice");
+                if (conditions != null) campaign.gates[id] = ParseGate(conditions, lineNo);
+                current.Levels.Add(id);
+                campaign.order.Add(id);
+                campaign.chapterOf[id] = current;
             }
             foreach (Chapter c in campaign.chapters)
                 if (c.Levels.Count == 0) throw new CampaignFormatException(0, "Chapter '" + c.Name + "' has no levels");
+            foreach (var kv in campaign.gates)
+                foreach (string after in kv.Value.After)
+                    if (!campaign.chapterOf.ContainsKey(after)) throw new CampaignFormatException(0, kv.Key + " comes after '" + after + "', which isn't in the campaign");
             return campaign;
+        }
+
+        static LevelGate ParseGate(string text, int lineNo)
+        {
+            var gate = new LevelGate();
+            foreach (string part in text.Split(','))
+            {
+                string[] words = part.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length == 3 && words[0] == "needs" && words[2] == "gold" && int.TryParse(words[1], out int gold) && gold >= 0)
+                    gate.Gold = gold;
+                else if (words.Length >= 2 && words[0] == "after")
+                    for (int i = 1; i < words.Length; i++) gate.After.Add(words[i]);
+                else
+                    throw new CampaignFormatException(lineNo, "Expected 'needs <n> gold' or 'after <level>'");
+            }
+            return gate;
         }
 
         Chapter FindChapter(string name)
@@ -131,12 +171,19 @@ namespace Lockstep.Playback
         }
 
         /// <summary>Whether a level can be played. Levels the campaign doesn't list are always open.</summary>
-        public bool IsOpen(string levelId, Func<string, bool> solved)
+        /// <param name="gold">Gold marks the player has earned (for levels that need them).</param>
+        public bool IsOpen(string levelId, Func<string, bool> solved, int gold = 0)
         {
             if (solved(levelId)) return true;
             Chapter chapter = ChapterOf(levelId);
             if (chapter == null) return true;
             if (!IsChapterOpen(chapter, solved)) return false;
+            if (gates.TryGetValue(levelId, out LevelGate gate))
+            {
+                if (gold < gate.Gold) return false;
+                foreach (string after in gate.After) if (!solved(after)) return false;
+                return true;
+            }
             int unsolvedBefore = 0;
             foreach (string id in chapter.Levels)
             {
@@ -147,10 +194,18 @@ namespace Lockstep.Playback
         }
 
         /// <summary>Why a level is locked, in a sentence; empty if it's open.</summary>
-        public string LockReason(string levelId, Func<string, bool> solved)
+        public string LockReason(string levelId, Func<string, bool> solved, int gold = 0, Func<string, string> titleOf = null)
         {
-            if (IsOpen(levelId, solved)) return "";
+            if (IsOpen(levelId, solved, gold)) return "";
             Chapter chapter = ChapterOf(levelId);
+            if (IsChapterOpen(chapter, solved) && gates.TryGetValue(levelId, out LevelGate gate))
+            {
+                var needs = new List<string>();
+                if (gold < gate.Gold) needs.Add(gate.Gold + " gold marks (you have " + gold + ")");
+                foreach (string after in gate.After)
+                    if (!solved(after)) needs.Add(titleOf != null ? titleOf(after) : after);
+                return "Needs " + string.Join(" and ", needs) + ".";
+            }
             if (!IsChapterOpen(chapter, solved))
             {
                 var needs = new List<string>();
@@ -165,10 +220,10 @@ namespace Lockstep.Playback
         }
 
         /// <summary>Every open level in campaign order.</summary>
-        public List<string> OpenLevels(Func<string, bool> solved)
+        public List<string> OpenLevels(Func<string, bool> solved, int gold = 0)
         {
             var open = new List<string>();
-            foreach (string id in order) if (IsOpen(id, solved)) open.Add(id);
+            foreach (string id in order) if (IsOpen(id, solved, gold)) open.Add(id);
             return open;
         }
     }

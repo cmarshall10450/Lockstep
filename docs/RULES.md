@@ -99,6 +99,7 @@ brief: Shown to the player. Repeat the key for more lines.
 allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT    ; or "all"
 tests: 3
 tick-limit: 800
+par: cycles 60; size 16; crew 2                 ; score targets: each one met earns a gold mark
 
 map:
 #########

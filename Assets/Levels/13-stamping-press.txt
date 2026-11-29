@@ -6,6 +6,7 @@ brief: JIF SAFE E label jumps if driving east with your next instruction is safe
 allow: MOVE GRAB DROP JMP WAIT HALT JIF REPEAT
 tests: 3
 tick-limit: 800
+par: cycles 78; size 10; crew 1
 
 map:
 #########

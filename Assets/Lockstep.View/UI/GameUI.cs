@@ -24,7 +24,9 @@ namespace Lockstep.View
         public event Action SettingsChanged;
         /// <summary>A level picked on the floor plan, by index.</summary>
         public event Action<int> LevelChosen;
-        public event Action OpenLevels, ResultsNext;
+        public event Action OpenLevels, ResultsNext, OpenWorkshop, RandomCase;
+        /// <summary>A paint job picked in the workshop, by index into BoardArt.PaintJobs.</summary>
+        public event Action<int> PaintJobChosen;
         /// <summary>A manual page was shown (so it no longer counts as unread).</summary>
         public event Action<string> ManualPageShown;
 
@@ -64,6 +66,14 @@ namespace Lockstep.View
         readonly Button resultsNext;
         HashSet<string> manualUnlocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string manualKey;
+
+        // Second pass: targets and gold, the workshop, and its tools.
+        readonly Label levelBest, targetCycles, targetSize, targetCrew, workshopSummary, waitsLabel, lanesLegend;
+        readonly VisualElement workshopModal, lanesHost;
+        readonly ScrollView workshopList;
+        readonly LanesView lanesView;
+        bool toolRandom, toolBreakpoints, toolLanes, toolWaits;
+        Button randomCaseButton;
 
         public GameUI(VisualElement documentRoot, BoardArt boardArt, Font uiFont, Font codeFont)
         {
@@ -196,6 +206,28 @@ namespace Lockstep.View
             }
             root.Q<Button>("manualClose").clicked += CloseManual;
             root.Q<Button>("manualButton").clicked += ToggleManual;
+
+            levelBest = root.Q<Label>("levelBest");
+            targetCycles = root.Q<Label>("targetCycles");
+            targetSize = root.Q<Label>("targetSize");
+            targetCrew = root.Q<Label>("targetCrew");
+            workshopModal = root.Q("workshop");
+            workshopList = root.Q<ScrollView>("workshopList");
+            workshopSummary = root.Q<Label>("workshopSummary");
+            root.Q<Button>("workshopClose").clicked += HideWorkshop;
+            workshopModal.RegisterCallback<ClickEvent>(e => { if (e.target == workshopModal) HideWorkshop(); });
+            root.Q<Button>("workshopButton").clicked += () => OpenWorkshop?.Invoke();
+            lanesHost = root.Q("lanesHost");
+            lanesView = new LanesView();
+            lanesView.Scrubbed += t => Scrubbed?.Invoke(t);
+            lanesHost.Add(lanesView);
+            lanesLegend = new Label(LanesView.Legend) { pickingMode = PickingMode.Ignore };
+            lanesLegend.AddToClassList("lanes-legend");
+            lanesHost.Add(lanesLegend);
+            waitsLabel = new Label { pickingMode = PickingMode.Ignore };
+            waitsLabel.AddToClassList("waits");
+            root.Q("statusPanel").Add(waitsLabel);
+            waitsLabel.style.display = DisplayStyle.None;
 
             resultsUnlocks = root.Q("resultsUnlocks");
             resultsNext = root.Q<Button>("resultsNext");
@@ -352,6 +384,10 @@ namespace Lockstep.View
                 caseButtons.Add(b);
                 cases.Add(b);
             }
+            randomCaseButton = new Button(() => RandomCase?.Invoke()) { text = "?", tooltip = "A new random case each time, like Submit's hidden one" };
+            randomCaseButton.AddToClassList("segment");
+            randomCaseButton.style.display = toolRandom ? DisplayStyle.Flex : DisplayStyle.None;
+            if (level != null) caseButtons.Add(randomCaseButton);
 
             robotStatus.Clear();
             statusTexts.Clear();
@@ -390,6 +426,8 @@ namespace Lockstep.View
             public string Title;
             public bool Open, Solved, Current, HasNew;
             public string Reason;
+            /// <summary>Gold marks earned, out of <see cref="GoldPossible"/>.</summary>
+            public int Gold, GoldPossible;
         }
 
         public sealed class ChapterNode
@@ -431,6 +469,8 @@ namespace Lockstep.View
                     b.Add(Styled(new Label(n.Solved ? "✓" : n.Open ? (n.Index + 1).ToString() : "—") { pickingMode = PickingMode.Ignore }, "level-node__mark"));
                     b.Add(Styled(new Label(n.Open || n.Solved ? n.Title : "Locked") { pickingMode = PickingMode.Ignore }, "level-node__title"));
                     if (n.HasNew && n.Open && !n.Solved) b.Add(Styled(new Label("NEW") { pickingMode = PickingMode.Ignore }, "level-node__new"));
+                    if (n.Solved && n.GoldPossible > 0)
+                        b.Add(Styled(new Label(new string('★', n.Gold) + new string('☆', n.GoldPossible - n.Gold)) { pickingMode = PickingMode.Ignore }, "level-node__gold"));
                     column.Add(b);
                 }
                 chapterColumns.Add(column);
@@ -532,6 +572,7 @@ namespace Lockstep.View
                 w.RunRequested += () => Run?.Invoke();
                 w.Closed += RefreshChips;
                 if (settings != null) w.Editor.SetFontSize(settings.EditorFontSize);
+                w.Editor.BreakpointsEnabled = toolBreakpoints;
                 w.Place(windowRects.TryGetValue(r, out Rect rect) ? rect : DefaultWindowRect(r, robots));
                 // Every robot's window starts open; one the player closed stays closed.
                 if (windowOpen.TryGetValue(r, out bool open) && !open) w.Hide();
@@ -596,9 +637,101 @@ namespace Lockstep.View
 
         // ---- run controls ----
 
+        /// <summary>Highlights a visible case, or the random one for -1.</summary>
         public void SelectCase(int index)
         {
             for (int i = 0; i < cases.Count; i++) cases[i].EnableInClassList("segment--selected", i == index);
+            randomCaseButton?.EnableInClassList("segment--selected", index < 0);
+        }
+
+        // ---- workshop tools ----
+
+        /// <summary>Turns the earned tools on (they stay off until their gold is reached).</summary>
+        public void SetTools(bool randomCases, bool breakpoints, bool lanes, bool waits)
+        {
+            toolRandom = randomCases;
+            toolBreakpoints = breakpoints;
+            toolLanes = lanes;
+            toolWaits = waits;
+            if (randomCaseButton != null) randomCaseButton.style.display = randomCases ? DisplayStyle.Flex : DisplayStyle.None;
+            foreach (RobotWindow w in windows) w.Editor.BreakpointsEnabled = breakpoints;
+            if (!lanes) lanesHost.AddToClassList("lanes-host--hidden");
+            if (!waits) waitsLabel.style.display = DisplayStyle.None;
+        }
+
+        /// <summary>Lines with a breakpoint in a robot's editor (empty unless the tool is on).</summary>
+        public IReadOnlyCollection<int> Breakpoints(int robot) =>
+            toolBreakpoints && robot >= 0 && robot < windows.Count ? windows[robot].Editor.Breakpoints : (IReadOnlyCollection<int>)Array.Empty<int>();
+
+        public void ShowLanes(Lockstep.Playback.LaneState[][] lanes)
+        {
+            bool show = toolLanes && lanes != null && lanes.Length > 0;
+            lanesHost.EnableInClassList("lanes-host--hidden", !show);
+            if (!show) return;
+            var colors = new Color[lanes.Length];
+            for (int r = 0; r < colors.Length; r++) colors[r] = art.RobotColor(r);
+            lanesView.SetRun(lanes, colors);
+        }
+
+        public void SetLanesTime(float ticks)
+        {
+            if (toolLanes) lanesView.SetTime(ticks);
+        }
+
+        public void ShowWaits(IReadOnlyList<string> waits)
+        {
+            bool show = toolWaits && waits != null && waits.Count > 0;
+            waitsLabel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (show) waitsLabel.text = string.Join("\n", waits);
+        }
+
+        /// <summary>Best scores and targets under the level's chips; null hides the line.</summary>
+        public void ShowBest(string text)
+        {
+            levelBest.text = text ?? "";
+            levelBest.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        // ---- workshop ----
+
+        public bool WorkshopOpen => !workshopModal.ClassListContains("modal--hidden");
+
+        public void HideWorkshop() => workshopModal.AddToClassList("modal--hidden");
+
+        public void ShowWorkshop(int gold, int possible, int paintJob)
+        {
+            workshopSummary.text = gold + " of " + possible + " gold marks";
+            workshopList.Clear();
+            foreach (var item in Lockstep.Playback.Workshop.Items)
+            {
+                bool open = gold >= item.Gold;
+                var card = new VisualElement();
+                card.AddToClassList("workshop-item");
+                card.EnableInClassList("workshop-item--locked", !open);
+                var head = new VisualElement();
+                head.AddToClassList("workshop-item__head");
+                head.Add(Styled(new Label(item.Name), "workshop-item__name"));
+                head.Add(Styled(new Label(open ? "open" : item.Gold + " gold (" + (item.Gold - gold) + " to go)"), "workshop-item__gold"));
+                card.Add(head);
+                card.Add(Styled(new Label(item.Description), "workshop-item__text"));
+                if (open && item.Key == Lockstep.Playback.Workshop.PaintJobs)
+                {
+                    var choices = new VisualElement();
+                    choices.AddToClassList("workshop-item__choices");
+                    for (int i = 0; i < BoardArt.PaintJobs.Length; i++)
+                    {
+                        int index = i;
+                        var b = new Button(() => PaintJobChosen?.Invoke(index)) { text = BoardArt.PaintJobs[i].Name };
+                        b.AddToClassList("segment");
+                        b.EnableInClassList("segment--selected", i == paintJob);
+                        choices.Add(b);
+                    }
+                    card.Add(choices);
+                }
+                workshopList.Add(card);
+            }
+            workshopModal.RemoveFromClassList("modal--hidden");
+            workshopModal.BringToFront();
         }
 
         public void SelectSpeed(int index)
@@ -677,8 +810,18 @@ namespace Lockstep.View
 
         // ---- results ----
 
-        public void ShowResults(Evaluation evaluation, IReadOnlyList<string> unlocks = null, bool canGoNext = false)
+        public void ShowResults(Evaluation evaluation, IReadOnlyList<string> unlocks = null, bool canGoNext = false, ParSpec par = null)
         {
+            void Target(Label label, int target, int score)
+            {
+                bool has = target > 0;
+                bool gold = has && evaluation.Passed && score <= target;
+                label.text = !has ? "" : gold ? "★ target " + target : "target " + target;
+                label.EnableInClassList("stat-target--gold", gold);
+            }
+            Target(targetCycles, par?.Cycles ?? 0, evaluation.Score.Cycles);
+            Target(targetSize, par?.Size ?? 0, evaluation.Score.Size);
+            Target(targetCrew, par?.Crew ?? 0, evaluation.Score.Crew);
             resultsUnlocks.Clear();
             if (unlocks != null)
                 foreach (string line in unlocks) resultsUnlocks.Add(Styled(new Label(line), "results-unlock"));

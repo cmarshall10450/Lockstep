@@ -85,6 +85,7 @@ namespace Lockstep.Sim
                 else if (keyLower == "tick-limit") level.TickLimit = ParseInt(value, lineNo, 1);
                 else if (keyLower == "tests") level.TestCount = ParseInt(value, lineNo, 1);
                 else if (keyLower == "allow") level.Allowed = ParseAllow(value, lineNo);
+                else if (keyLower == "par") level.Par = ParsePar(value, lineNo);
                 else if (TryDeclaration(keyLower, out string kind))
                 {
                     string idText = key.Substring(kind.Length).Trim();
@@ -343,6 +344,25 @@ namespace Lockstep.Sim
                 tools[i - 1] = words[i];
             }
             return tools;
+        }
+
+        static ParSpec ParsePar(string value, int lineNo)
+        {
+            var par = new ParSpec();
+            foreach (var part in SplitParts(value))
+            {
+                string[] words = part.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length != 2) throw new LevelFormatException(lineNo, "Usage: par: cycles <n>; size <n>; crew <n>");
+                int n = ParseInt(words[1], lineNo, 1);
+                switch (words[0].ToLowerInvariant())
+                {
+                    case "cycles": par.Cycles = n; break;
+                    case "size": par.Size = n; break;
+                    case "crew": par.Crew = n; break;
+                    default: throw new LevelFormatException(lineNo, "Unknown par '" + words[0] + "': use cycles, size or crew");
+                }
+            }
+            return par;
         }
 
         static ShelfSpec ParseShelf(char id, string value, int lineNo)

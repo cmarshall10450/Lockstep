@@ -6,6 +6,7 @@ brief: Crates come four at a time. If everyone grabs the tool on their left firs
 allow: GRAB DROP JMP WAIT HALT SIGNAL AWAIT LOCK UNLOCK JIF REPEAT
 tests: 3
 tick-limit: 800
+par: cycles 29; size 28; crew 4
 
 map:
 #######

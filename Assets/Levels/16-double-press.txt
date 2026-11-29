@@ -1,0 +1,18 @@
+id: 16-double-press
+title: Double Press
+brief: Overtime. Two presses in a row, on different rhythms. There's room to stand between them.
+brief: JIF SAFE only tells you about the next tile.
+allow: MOVE GRAB DROP JMP WAIT HALT JIF REPEAT
+tests: 3
+tick-limit: 1200
+par: cycles 107; size 14; crew 1
+
+map:
+###########
+#A1..P.Q.Z#
+###########
+
+input A: random 5 1..9; gap 2..6
+output Z: accept all
+press P: period 5; down 2
+press Q: period 4; down 1

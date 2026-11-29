@@ -6,6 +6,7 @@ brief: MOVE E 4 drives four tiles east, one tile per tick.
 allow: MOVE GRAB DROP
 tests: 1
 tick-limit: 200
+par: cycles 7; size 4; crew 1
 
 map:
 #######

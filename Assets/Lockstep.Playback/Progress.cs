@@ -22,7 +22,11 @@ namespace Lockstep.Playback
     {
         public readonly List<string> Levels = new List<string>();
         public readonly List<Chapter> Chapters = new List<Chapter>();
-        public bool Any => Levels.Count > 0 || Chapters.Count > 0;
+        /// <summary>The scores that earned a gold mark for the first time ("cycles", "size", "crew").</summary>
+        public readonly List<string> NewGold = new List<string>();
+        public readonly List<WorkshopItem> Workshop = new List<WorkshopItem>();
+        public int GoldBefore, GoldAfter;
+        public bool Any => Levels.Count > 0 || Chapters.Count > 0 || NewGold.Count > 0 || Workshop.Count > 0;
     }
 
     /// <summary>
@@ -52,15 +56,23 @@ namespace Lockstep.Playback
 
         public int SolvedCount => solved.Count;
 
+        public IEnumerable<LevelRecord> Records => solved.Values;
+
         public bool HasSeen(string topic) => seen.Contains(topic);
 
         public void MarkSeen(string topic) => seen.Add(topic);
 
-        /// <summary>Records a passing submit and returns what it opened in the campaign.</summary>
-        public Unlocks RecordSolved(string levelId, Score score, DateTime utc, Campaign campaign)
+        /// <summary>
+        /// Records a passing submit and returns what it opened: levels and chapters in the
+        /// campaign, gold marks against the level's targets, and workshop tools.
+        /// </summary>
+        public Unlocks RecordSolved(string levelId, Score score, DateTime utc, Campaign campaign, Func<string, ParSpec> parOf = null)
         {
             var unlocks = new Unlocks();
-            var openBefore = campaign != null ? new HashSet<string>(campaign.OpenLevels(IsSolved)) : new HashSet<string>();
+            parOf = parOf ?? (_ => null);
+            int goldBefore = Rewards.TotalGold(this, parOf);
+            GoldMarks marksBefore = GoldMarks.Of(Record(levelId), parOf(levelId));
+            var openBefore = campaign != null ? new HashSet<string>(campaign.OpenLevels(IsSolved, goldBefore)) : new HashSet<string>();
             var chaptersBefore = new HashSet<Chapter>();
             if (campaign != null)
                 foreach (Chapter c in campaign.Chapters)
@@ -75,9 +87,19 @@ namespace Lockstep.Playback
             record.BestSize = Math.Min(record.BestSize, score.Size);
             record.BestCrew = Math.Min(record.BestCrew, score.Crew);
 
+            int goldAfter = Rewards.TotalGold(this, parOf);
+            GoldMarks marksAfter = GoldMarks.Of(record, parOf(levelId));
+            if (marksAfter.Cycles && !marksBefore.Cycles) unlocks.NewGold.Add("cycles");
+            if (marksAfter.Size && !marksBefore.Size) unlocks.NewGold.Add("size");
+            if (marksAfter.Crew && !marksBefore.Crew) unlocks.NewGold.Add("crew");
+            unlocks.GoldBefore = goldBefore;
+            unlocks.GoldAfter = goldAfter;
+            foreach (WorkshopItem item in Workshop.Items)
+                if (goldBefore < item.Gold && goldAfter >= item.Gold) unlocks.Workshop.Add(item);
+
             if (campaign != null)
             {
-                foreach (string id in campaign.OpenLevels(IsSolved))
+                foreach (string id in campaign.OpenLevels(IsSolved, goldAfter))
                     if (!openBefore.Contains(id)) unlocks.Levels.Add(id);
                 foreach (Chapter c in campaign.Chapters)
                     if (!chaptersBefore.Contains(c) && campaign.IsChapterOpen(c, IsSolved)) unlocks.Chapters.Add(c);

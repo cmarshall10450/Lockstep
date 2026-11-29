@@ -33,6 +33,32 @@ namespace Lockstep.Sim.Tests
             }
         }
 
+        /// <summary>
+        /// Every target is proven: some solution in Solutions (the reference, or extra files
+        /// named &lt;id&gt;.&lt;anything&gt;.lks) meets it. Targets can be tight, never impossible.
+        /// </summary>
+        [TestCaseSource(nameof(Levels))]
+        public void TargetsAreSetAndMetByAKnownSolution(string id)
+        {
+            var level = TestUtil.LoadLevel(id);
+            Assert.That(level.Par.Cycles > 0 && level.Par.Size > 0 && level.Par.Crew > 0, Is.True, "every level needs cycles, size and crew targets");
+            int cycles = int.MaxValue, size = int.MaxValue, crew = int.MaxValue;
+            foreach (string file in System.IO.Directory.GetFiles(TestUtil.SolutionsDir, id + "*.lks"))
+            {
+                string name = System.IO.Path.GetFileNameWithoutExtension(file);
+                if (name != id && !name.StartsWith(id + ".", System.StringComparison.Ordinal)) continue;
+                var compiled = CompiledSolution.Compile(level, Solution.Parse(System.IO.File.ReadAllText(file)));
+                var ev = Evaluator.Evaluate(level, compiled, 1);
+                if (!ev.Passed) continue;
+                cycles = System.Math.Min(cycles, ev.Score.Cycles);
+                size = System.Math.Min(size, ev.Score.Size);
+                crew = System.Math.Min(crew, ev.Score.Crew);
+            }
+            Assert.That(cycles, Is.LessThanOrEqualTo(level.Par.Cycles), "cycles target");
+            Assert.That(size, Is.LessThanOrEqualTo(level.Par.Size), "size target");
+            Assert.That(crew, Is.LessThanOrEqualTo(level.Par.Crew), "crew target");
+        }
+
         [Test]
         public void ScoreForTheFirstLevel()
         {

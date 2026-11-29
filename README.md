@@ -92,6 +92,8 @@ The UI has no default Unity theme (`LockstepTheme.tss` is empty), so `LockstepUI
 
 **All levels** (or L) opens the floor plan; **Manual** (or M) opens a reference page for every instruction and machine you have reached. Chips on the level card open their page, and those new in a level say NEW; its first page opens by itself the first time. Settings > Progress switches every level open for testing, as does the `-unlock-all` launch flag.
 
+Each level has score targets (`par:` in its file): meeting a level's cycles, size or robot target earns a gold mark, so there are three per level. A test proves every target is met by a known solution in `Assets/Tests/EditMode/Solutions`. Gold opens the **Overtime** chapter (Last In, Double Press, Blind Airlock at 8, 16 and 24 gold, each after the level it reworks) and the **Workshop**: random test cases (3 gold), a live wait graph (6), breakpoints on line numbers (10), robot lanes under the timeline (15) and paint jobs (20). Workshop tools only read the simulation, so they never change a score. With every level open (Settings), the tools are open too.
+
 ## Levels
 
 | # | Level | Teaches |
@@ -110,6 +112,9 @@ The UI has no default Unity theme (`LockstepTheme.tss` is empty), so `LockstepUI
 | 12 | Kit Assembly | An assembler joins a part from each bay; a missing part shows in the deadlock report |
 | 13 | Stamping Press | A press with a per-test rhythm; `JIF SAFE E` instead of counting ticks |
 | 14 | Tool Crib | Dining philosophers: four robots, four shared tools, and the deadlock of everyone reaching left first |
+| 15 | Last In (Overtime) | A stack shelf in front of an ordered output: one crate at a time |
+| 16 | Double Press (Overtime) | Two presses on different rhythms, with one safe tile between |
+| 17 | Blind Airlock (Overtime) | The Airlock with no signals: coordinate by sensing each other |
 
 ## Next steps
 

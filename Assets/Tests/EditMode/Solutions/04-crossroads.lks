@@ -1,29 +1,17 @@
 @1
 MOVE W
-loop:
+REPEAT
   GRAB
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
+  MOVE E 4
   DROP
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
-  JMP loop
+  MOVE W 4
+END
 @2
 WAIT 1          ; stay one tick behind robot 1 so we never meet in the middle
 MOVE N
-loop:
+REPEAT
   GRAB
-  MOVE S
-  MOVE S
-  MOVE S
-  MOVE S
+  MOVE S 4
   DROP
-  MOVE N
-  MOVE N
-  MOVE N
-  MOVE N
-  JMP loop
+  MOVE N 4
+END

@@ -1238,3 +1238,93 @@
     background-color: #1F5C3A;
     color: #FFFFFF;
 }
+.code-line-number--break {
+    color: #FFFFFF;
+    background-color: #B3261E;
+    border-radius: 6px;
+}
+
+/* ---- second pass: targets, gold marks, workshop, lanes, waits ---- */
+
+.level-best {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    -unity-text-align: middle-center;
+}
+.stat-target {
+    -unity-text-align: middle-center;
+    font-size: 11px;
+    color: var(--faint);
+}
+.stat-target--gold {
+    color: #FFCB6B;
+    -unity-font-style: bold;
+}
+.level-node__gold {
+    font-size: 11px;
+    color: #FFCB6B;
+    margin-left: 4px;
+}
+.workshop-list {
+    margin-top: 10px;
+    max-height: 520px;
+}
+.workshop-item {
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: var(--border);
+    background-color: var(--panel-2);
+}
+.workshop-item--locked {
+    opacity: 0.55;
+}
+.workshop-item__head {
+    flex-direction: row;
+    justify-content: space-between;
+}
+.workshop-item__name {
+    color: #FFFFFF;
+    -unity-font-style: bold;
+    font-size: 15px;
+}
+.workshop-item__gold {
+    color: #FFCB6B;
+    font-size: 12px;
+}
+.workshop-item__text {
+    margin-top: 4px;
+    white-space: normal;
+    color: var(--text);
+}
+.workshop-item__choices {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+.lanes-host {
+    width: 760px;
+    margin-bottom: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background-color: rgba(21, 26, 33, 0.92);
+}
+.lanes-host--hidden {
+    display: none;
+}
+.lanes {
+    min-height: 10px;
+}
+.lanes-legend {
+    font-size: 10px;
+    color: var(--faint);
+    -unity-text-align: middle-center;
+}
+.waits {
+    margin-top: 4px;
+    color: #FFCB6B;
+    font-size: 12px;
+    white-space: normal;
+}

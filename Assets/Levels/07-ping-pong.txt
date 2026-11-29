@@ -5,6 +5,7 @@ brief: A signal only wakes a robot that's waiting for it, so someone has to go f
 allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT REPEAT
 tests: 3
 tick-limit: 1000
+par: cycles 93; size 20; crew 2
 
 map:
 #############

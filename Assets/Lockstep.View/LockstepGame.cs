@@ -100,7 +100,46 @@ namespace Lockstep.View
         bool IsOpen(int index)
         {
             string id = IdOf(index);
-            return UnlockAll || id == null || campaign.IsOpen(id, IsSolved);
+            return UnlockAll || id == null || campaign.IsOpen(id, IsSolved, Gold);
+        }
+
+        ParSpec ParOf(string id) => LevelById(id)?.Par;
+
+        int Gold => Rewards.TotalGold(progress, ParOf);
+
+        int PossibleGold
+        {
+            get
+            {
+                var all = new List<LevelDef>();
+                foreach (var e in levels) if (e.Level != null) all.Add(e.Level);
+                return Rewards.PossibleGold(all);
+            }
+        }
+
+        /// <summary>Workshop tools are open with enough gold (or with every level open, for testing).</summary>
+        bool ToolOpen(string key) => UnlockAll && campaign != null || Workshop.IsOpen(key, Gold);
+
+        void RefreshTools()
+        {
+            ui.SetTools(ToolOpen(Workshop.RandomCases), ToolOpen(Workshop.Breakpoints), ToolOpen(Workshop.RobotLanes), ToolOpen(Workshop.WaitGraph));
+            Color[] paint = ToolOpen(Workshop.PaintJobs) && settings.PaintJob > 0 && settings.PaintJob < BoardArt.PaintJobs.Length
+                ? BoardArt.PaintJobs[settings.PaintJob].Colors : null;
+            Art.PaintOverride = paint;
+        }
+
+        void ShowWorkshop() => ui.ShowWorkshop(UnlockAll && campaign != null ? PossibleGold : Gold, PossibleGold, settings.PaintJob);
+
+        /// <summary>"Best 7 · 4 · 1   targets 7 · 4 · 1  ★★☆" under the chips.</summary>
+        string BestLine(LevelDef level)
+        {
+            if (level == null || !level.Par.Any) return null;
+            string targets = "targets " + level.Par.Cycles + " cycles · " + level.Par.Size + " size · " + level.Par.Crew + " robots";
+            LevelRecord r = progress.Record(level.Id);
+            if (r == null) return targets;
+            GoldMarks marks = GoldMarks.Of(r, level.Par);
+            return "best " + r.BestCycles + " · " + r.BestSize + " · " + r.BestCrew + "   " + targets + "   "
+                + new string('★', marks.Count) + new string('☆', 3 - marks.Count);
         }
 
         LevelDef LevelById(string id)
@@ -191,7 +230,8 @@ namespace Lockstep.View
 
             int solved = 0;
             for (int i = 0; i < levels.Count; i++) if (IdOf(i) != null && IsSolved(IdOf(i))) solved++;
-            ui.ShowLevelSelect(chapters, solved + " of " + levels.Count + " levels solved" + (UnlockAll && campaign != null ? "  ·  every level open (Settings)" : ""));
+            ui.ShowLevelSelect(chapters, solved + " of " + levels.Count + " levels solved  ·  " + Gold + " of " + PossibleGold + " gold marks"
+                + (UnlockAll && campaign != null ? "  ·  every level open (Settings)" : ""));
         }
 
         GameUI.LevelNode LevelNode(int i)
@@ -205,7 +245,9 @@ namespace Lockstep.View
                 Solved = id != null && IsSolved(id),
                 Current = i == levelIndex,
                 HasNew = id != null && Introduced(id).Count > 0,
-                Reason = id != null && campaign != null ? campaign.LockReason(id, IsSolved) : "",
+                Reason = id != null && campaign != null ? campaign.LockReason(id, IsSolved, Gold, x => LevelById(x)?.Title ?? x) : "",
+                Gold = id != null && levels[i].Level != null ? GoldMarks.Of(progress.Record(id), levels[i].Level.Par).Count : 0,
+                GoldPossible = levels[i].Level != null && levels[i].Level.Par.Any ? 3 : 0,
             };
         }
 
@@ -216,6 +258,21 @@ namespace Lockstep.View
             ui.PrevLevel += () => { int i = NeighbourOpen(levelIndex, -1); if (i >= 0) LoadLevel(i); };
             ui.NextLevel += () => { int i = NeighbourOpen(levelIndex, 1); if (i >= 0) LoadLevel(i); };
             ui.OpenLevels += ShowFloorPlan;
+            ui.OpenWorkshop += ShowWorkshop;
+            ui.PaintJobChosen += i =>
+            {
+                settings.PaintJob = i;
+                settings.Save();
+                RefreshTools();
+                LoadLevel(levelIndex); // repaint the robots, windows and chips
+                ShowWorkshop();
+            };
+            ui.RandomCase += () =>
+            {
+                caseIndex = -1;
+                ui.SelectCase(-1);
+                Run();
+            };
             ui.LevelChosen += i => { ui.HideLevelSelect(); if (IsOpen(i)) LoadLevel(i); };
             ui.ResultsNext += () => { int i = NextToPlay(); ui.HideResults(); if (i >= 0) LoadLevel(i); };
             ui.ManualPageShown += topic =>
@@ -244,8 +301,9 @@ namespace Lockstep.View
             {
                 settings.Save();
                 settings.ApplyDisplay();
-                // The unlock switch changes which levels and manual pages are open.
+                // The unlock switch changes which levels, manual pages and tools are open.
                 RefreshManualPages();
+                RefreshTools();
                 if (levels.Count > 0) ShowLevelHeader();
             };
         }
@@ -268,7 +326,10 @@ namespace Lockstep.View
             bool snap = !playback.Playing || jumped || speedIndex >= 2;
             lastTime = playback.Time;
 
+            CheckBreakpoints();
             board.Render(playback, Time.deltaTime, snap);
+            ui.SetLanesTime((float)playback.Time);
+            ui.ShowWaits(playback.HasRun ? playback.DescribeWaits() : null);
             input.Update(Time.unscaledDeltaTime);
             boardCamera.Update(board.WorldBounds, ui.BoardScreenRect, Time.unscaledDeltaTime, false);
             ui.SyncWorldLabels(board.Labels, boardCamera.Camera);
@@ -281,6 +342,11 @@ namespace Lockstep.View
             if (ui.SettingsOpen)
             {
                 if (Input.GetKeyDown(KeyCode.Escape)) ui.CloseSettings();
+                return;
+            }
+            if (ui.WorkshopOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) ui.HideWorkshop();
                 return;
             }
             if (ui.LevelSelectOpen)
@@ -296,6 +362,37 @@ namespace Lockstep.View
             else if (Input.GetKeyDown(KeyCode.RightArrow)) playback.StepForward();
             else if (Input.GetKeyDown(KeyCode.LeftArrow)) playback.StepBack();
             else if (Input.GetKeyDown(KeyCode.Escape) && ui.ResultsOpen) ui.HideResults();
+        }
+
+        int lastFrame;
+
+        /// <summary>Pauses when a robot arrives on a line with a breakpoint (a workshop tool).</summary>
+        void CheckBreakpoints()
+        {
+            if (!playback.HasRun) return;
+            int frame = playback.Frame;
+            if (frame == lastFrame) return;
+            int from = lastFrame;
+            lastFrame = frame;
+            if (!playback.Playing || frame < from) return;
+            for (int f = from + 1; f <= frame; f++)
+            {
+                for (int r = 0; r < CurrentLevel.RobotCount; r++)
+                {
+                    int line = playback.LineAt(f, r);
+                    if (line == 0 || line == playback.LineAt(f - 1, r)) continue;
+                    foreach (int b in ui.Breakpoints(r))
+                    {
+                        if (b != line) continue;
+                        playback.Playing = false;
+                        playback.Seek(f);
+                        lastFrame = f;
+                        notice = "Robot " + (r + 1) + " reached the breakpoint on line " + line + ".";
+                        ShowDiagnostics();
+                        return;
+                    }
+                }
+            }
         }
 
         void ShowPlayback()
@@ -316,6 +413,7 @@ namespace Lockstep.View
             ui.ShowStatus(status, hasRun ? playback.DescribeSync() : "");
 
             string outcome = hasRun ? playback.OutcomeText() : "";
+            if (hasRun && playback.CaseIndex < 0 && outcome.Length > 0) outcome = "Random case (seed " + playback.Seed + "): " + outcome;
             ui.ShowOutcome(outcome, hasRun && playback.Sim.Status == SimStatus.Won);
         }
 
@@ -331,8 +429,12 @@ namespace Lockstep.View
             lastTime = 0;
 
             LevelLibrary.Entry entry = levels[index];
+            RefreshTools();
             ShowLevelHeader(full: true);
             RefreshManualPages();
+            ui.ShowLanes(null);
+            ui.ShowWaits(null);
+            lastFrame = 0;
             if (entry.Level != null)
             {
                 progress.LastLevel = entry.Level.Id;
@@ -376,6 +478,7 @@ namespace Lockstep.View
             else ui.ShowLevelHeader(levelIndex, levels.Count, entry.Level, entry.Error, chapter != null ? chapter.Name : null,
                 Manual.TopicsOf(entry.Level), id != null ? Introduced(id) : null,
                 NeighbourOpen(levelIndex, -1) >= 0, NeighbourOpen(levelIndex, 1) >= 0);
+            ui.ShowBest(BestLine(entry.Level));
         }
 
         void OnCodeChanged(int robot, string text)
@@ -430,7 +533,12 @@ namespace Lockstep.View
             codeChanged = false;
             ui.SetRunStale(false);
             lastTime = 0;
-            notice = playback.Run(solution, caseIndex) ? "" : "Fix the errors below, then run again.";
+            bool ok = caseIndex < 0
+                ? playback.RunRandom(solution, (ulong)DateTime.UtcNow.Ticks)
+                : playback.Run(solution, caseIndex);
+            notice = ok ? "" : "Fix the errors below, then run again.";
+            lastFrame = 0;
+            ui.ShowLanes(ok ? playback.Lanes() : null);
             CompileLive();
         }
 
@@ -452,9 +560,11 @@ namespace Lockstep.View
             if (evaluation.Passed)
             {
                 bool first = !progress.IsSolved(CurrentLevel.Id);
-                Unlocks unlocks = progress.RecordSolved(CurrentLevel.Id, evaluation.Score, DateTime.UtcNow, campaign);
+                Unlocks unlocks = progress.RecordSolved(CurrentLevel.Id, evaluation.Score, DateTime.UtcNow, campaign, ParOf);
                 SaveProgress();
                 if (first) lines.Add("Level solved: " + (progress.SolvedCount) + " of " + levels.Count + " done.");
+                foreach (string mark in unlocks.NewGold) lines.Add("★ Gold mark for " + mark + "  (" + unlocks.GoldAfter + " of " + PossibleGold + ")");
+                foreach (WorkshopItem item in unlocks.Workshop) lines.Add("Workshop: " + item.Name + " is ready.");
                 foreach (Chapter ch in unlocks.Chapters) lines.Add("Chapter " + ch.Number + " open: " + ch.Name);
                 foreach (string id in unlocks.Levels)
                 {
@@ -463,10 +573,11 @@ namespace Lockstep.View
                     lines.Add("Unlocked: " + (level != null ? level.Title : id) + (news.Count > 0 ? "  (new: " + string.Join(", ", news) + ")" : ""));
                 }
                 RefreshManualPages();
+                RefreshTools();
                 ShowLevelHeader();
             }
             int next = NextToPlay();
-            ui.ShowResults(evaluation, lines, next >= 0 && next != levelIndex);
+            ui.ShowResults(evaluation, lines, next >= 0 && next != levelIndex, CurrentLevel.Par);
         }
 
         void PlayPause()

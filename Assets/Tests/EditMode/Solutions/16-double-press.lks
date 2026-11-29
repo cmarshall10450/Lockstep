@@ -1,0 +1,16 @@
+@1
+MOVE W
+REPEAT
+  GRAB
+  MOVE E 3
+  e1: JIF !SAFE E e1
+  MOVE E 2      ; across P, and wait between the presses
+  e2: JIF !SAFE E e2
+  MOVE E 3      ; across Q to Z
+  DROP
+  MOVE W
+  w1: JIF !SAFE W w1
+  MOVE W 2
+  w2: JIF !SAFE W w2
+  MOVE W 5
+END

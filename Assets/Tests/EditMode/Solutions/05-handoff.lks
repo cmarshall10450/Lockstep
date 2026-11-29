@@ -1,26 +1,19 @@
 ; Timing-based handoff: works while crates are always waiting at A.
 @1
 MOVE W
-loop:
+REPEAT
   GRAB
-  MOVE E
-  MOVE E
-  MOVE E
+  MOVE E 3
   DROP          ; on the handoff tile
-  MOVE W
-  MOVE W
-  MOVE W
-  JMP loop
+  MOVE W 3
+END
 @2
 MOVE W
 WAIT 5          ; robot 1's first drop lands on tick 5
-loop:
+REPEAT
   MOVE W
   GRAB
-  MOVE E
-  MOVE E
-  MOVE E
+  MOVE E 3
   DROP
-  MOVE W
-  MOVE W
-  JMP loop
+  MOVE W 2
+END

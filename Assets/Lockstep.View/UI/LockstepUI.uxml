@@ -20,9 +20,11 @@
       <ui:VisualElement class="card-links">
         <ui:Button name="levelsButton" class="link-button" text="All levels" tooltip="The floor plan: every chapter and level (L)" />
         <ui:Button name="manualButton" class="link-button" text="Manual" tooltip="How each instruction and machine works (M)" />
+        <ui:Button name="workshopButton" class="link-button" text="Workshop" tooltip="Tools you've earned with gold marks" />
       </ui:VisualElement>
       <ui:Label name="levelBrief" class="level-brief" />
       <ui:VisualElement name="opChips" class="op-chips" />
+      <ui:Label name="levelBest" class="level-best" />
 
       <ui:Label class="card-heading" text="ROBOTS  ·  click one to edit its code" />
       <ui:VisualElement name="robotChips" class="robot-chips" />
@@ -53,6 +55,7 @@
         <ui:Label class="camera-help__text" picking-mode="Ignore" text="Drag to pan  ·  right-drag to rotate  ·  wheel to zoom  ·  WASD / Q E  ·  F resets" />
         <ui:Button name="resetView" class="text-button reset-view" text="Reset view" tooltip="Back to the whole board (F)" />
       </ui:VisualElement>
+      <ui:VisualElement name="lanesHost" class="lanes-host lanes-host--hidden" />
       <ui:VisualElement name="timeline" class="timeline timeline--idle">
         <ui:VisualElement name="transport" class="transport" />
         <ui:Slider name="timelineSlider" class="timeline-slider" low-value="0" high-value="1" />
@@ -71,14 +74,17 @@
         <ui:VisualElement class="stat">
           <ui:Label name="scoreCycles" class="stat-value" />
           <ui:Label class="stat-name" text="cycles" />
+          <ui:Label name="targetCycles" class="stat-target" />
         </ui:VisualElement>
         <ui:VisualElement class="stat">
           <ui:Label name="scoreSize" class="stat-value" />
           <ui:Label class="stat-name" text="instructions" />
+          <ui:Label name="targetSize" class="stat-target" />
         </ui:VisualElement>
         <ui:VisualElement class="stat">
           <ui:Label name="scoreCrew" class="stat-value" />
           <ui:Label class="stat-name" text="robots" />
+          <ui:Label name="targetCrew" class="stat-target" />
         </ui:VisualElement>
       </ui:VisualElement>
       <ui:VisualElement name="resultsUnlocks" class="results-unlocks" />
@@ -103,6 +109,20 @@
           <ui:Label name="manualText" class="manual-text" />
           <ui:Label name="manualExample" class="manual-example" />
         </ui:ScrollView>
+      </ui:VisualElement>
+    </ui:VisualElement>
+
+    <ui:VisualElement name="workshop" class="modal modal--hidden">
+      <ui:VisualElement class="settings-card">
+        <ui:VisualElement class="settings-header">
+          <ui:VisualElement>
+            <ui:Label class="settings-title" text="Workshop" />
+            <ui:Label name="workshopSummary" class="select-summary" />
+          </ui:VisualElement>
+          <ui:Button name="workshopClose" class="icon-button" text="X" tooltip="Close (Esc)" />
+        </ui:VisualElement>
+        <ui:Label class="settings-note" text="Tools for studying your runs, opened by gold marks. Beat a level's cycles, size or robot target to earn one. Tools never change the rules or a score." />
+        <ui:ScrollView name="workshopList" class="workshop-list" />
       </ui:VisualElement>
     </ui:VisualElement>
 

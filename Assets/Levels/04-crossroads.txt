@@ -5,6 +5,7 @@ brief: WAIT n does nothing for n ticks.
 allow: MOVE GRAB DROP JMP WAIT HALT REPEAT
 tests: 3
 tick-limit: 500
+par: cycles 38; size 13; crew 2
 
 map:
 ###B###

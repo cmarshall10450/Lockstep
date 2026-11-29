@@ -5,6 +5,7 @@ brief: SIGNAL name tells another robot something happened. AWAIT name waits unti
 allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT REPEAT
 tests: 3
 tick-limit: 800
+par: cycles 60; size 16; crew 2
 
 map:
 #########

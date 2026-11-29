@@ -1,0 +1,28 @@
+@1
+MOVE W
+REPEAT
+  GRAB
+  MOVE E 3
+  east: JIF BLOCKED E east   ; until robot 2 holds the door
+  MOVE E 4
+  DROP
+  MOVE W 2
+  west: JIF BLOCKED W west
+  MOVE W 5
+END
+@2
+MOVE W 3
+MOVE N          ; onto the plate
+REPEAT
+  arrive: JIF !BLOCKED N arrive  ; robot 1 is at the door
+  out: JIF BLOCKED N out         ; and through it
+  back: JIF !BLOCKED N back      ; and back again
+  gone: JIF BLOCKED N gone       ; and on its way to A
+  MOVE S
+  MOVE E 4
+  GRAB
+  MOVE W 7
+  DROP
+  MOVE E 3
+  MOVE N
+END

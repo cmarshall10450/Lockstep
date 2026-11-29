@@ -6,6 +6,7 @@ brief: JIF BLOCKED E label sees a closed door as blocked.
 allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT JIF REPEAT
 tests: 3
 tick-limit: 1200
+par: cycles 112; size 30; crew 2
 
 map:
 ##########

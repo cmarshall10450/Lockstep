@@ -142,6 +142,19 @@ namespace Lockstep.Sim
         public int Down = 2;
     }
 
+    /// <summary>
+    /// A level's score targets: beating or matching one earns a gold mark. 0 means no target.
+    /// Every target must be met by a known solution (LevelTests checks).
+    /// </summary>
+    public sealed class ParSpec
+    {
+        public int Cycles;
+        public int Size;
+        public int Crew;
+
+        public bool Any => Cycles > 0 || Size > 0 || Crew > 0;
+    }
+
     public sealed class LevelDef
     {
         public string Id { get; internal set; }
@@ -152,6 +165,8 @@ namespace Lockstep.Sim
         public int TickLimit { get; internal set; } = 2000;
         /// <summary>Number of visible test cases. A hidden, randomly seeded case runs on submit.</summary>
         public int TestCount { get; internal set; } = 3;
+        /// <summary>Score targets for gold marks.</summary>
+        public ParSpec Par { get; internal set; } = new ParSpec();
         /// <summary>Instructions the player may use, or null for all of them.</summary>
         public HashSet<Op> Allowed { get; internal set; }
         public Int2[] RobotStarts { get; internal set; }

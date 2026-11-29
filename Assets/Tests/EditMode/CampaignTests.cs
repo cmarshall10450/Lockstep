@@ -26,7 +26,8 @@ namespace Lockstep.Sim.Tests
                 progress = false;
                 foreach (string id in campaign.Order)
                 {
-                    if (solved.Contains(id) || skip.Contains(id) || !campaign.IsOpen(id, solved.Contains)) continue;
+                    // Gold is assumed plentiful here: these tests are about solving, not targets.
+                    if (solved.Contains(id) || skip.Contains(id) || !campaign.IsOpen(id, solved.Contains, int.MaxValue)) continue;
                     solved.Add(id);
                     progress = true;
                 }
@@ -55,7 +56,11 @@ namespace Lockstep.Sim.Tests
         {
             var campaign = Real();
             foreach (string stuck in campaign.Order)
-                Assert.That(PlayThrough(campaign, stuck), Is.EquivalentTo(campaign.Order.Where(id => id != stuck)), "stuck on " + stuck);
+            {
+                // Only a level's own Overtime follow-up may wait for it.
+                var expected = campaign.Order.Where(id => id != stuck && !(campaign.GateOf(id)?.After.Contains(stuck) ?? false));
+                Assert.That(PlayThrough(campaign, stuck), Is.EquivalentTo(expected), "stuck on " + stuck);
+            }
         }
 
         [Test]
@@ -78,7 +83,29 @@ namespace Lockstep.Sim.Tests
             Assert.That(Manual.Introduced(campaign, x => levels[x], "10-stockroom"), Is.EqualTo(new[] { "SHELF" }));
         }
 
+        [Test]
+        public void OvertimeNeedsGold()
+        {
+            var campaign = Real();
+            Func<string, bool> all = id => campaign.GateOf(id) == null;
+            Assert.That(campaign.IsOpen("15-last-in", all, 7), Is.False);
+            Assert.That(campaign.IsOpen("15-last-in", all, 8), Is.True);
+            Assert.That(campaign.LockReason("15-last-in", all, 3), Does.Contain("8 gold marks (you have 3)"));
+            Assert.That(campaign.IsOpen("15-last-in", id => all(id) && id != "10-stockroom", 99), Is.False, "needs Stockroom solved too");
+        }
+
         // ---- the rules ----
+
+        [Test]
+        public void GatesParse()
+        {
+            var c = Campaign.Parse("chapter A\n  a\n  b  needs 5 gold, after a");
+            Assert.That(c.GateOf("b").Gold, Is.EqualTo(5));
+            Assert.That(c.GateOf("b").After, Is.EqualTo(new[] { "a" }));
+            Assert.That(c.GateOf("a"), Is.Null);
+            Assert.Throws<CampaignFormatException>(() => Campaign.Parse("chapter A\n  a  needs lots"));
+            Assert.Throws<CampaignFormatException>(() => Campaign.Parse("chapter A\n  a  after nowhere"));
+        }
 
         [Test]
         public void LevelsOpenWithOneSkipAllowed()
@@ -134,6 +161,33 @@ namespace Lockstep.Sim.Tests
             Unlocks second = p.RecordSolved("b", new Score(12, 6, 1), DateTime.UtcNow, c);
             Assert.That(second.Chapters.Select(ch => ch.Name), Is.EqualTo(new[] { "Two", "Three" }));
             Assert.That(second.Levels, Is.EqualTo(new[] { "d", "e", "f" }));
+        }
+
+        [Test]
+        public void GoldMarksAndWorkshopToolsAreReported()
+        {
+            var pars = new System.Collections.Generic.Dictionary<string, ParSpec>
+            {
+                ["a"] = new ParSpec { Cycles = 10, Size = 5, Crew = 1 },
+                ["b"] = new ParSpec { Cycles = 20, Size = 8, Crew = 2 },
+            };
+            var p = new Progress();
+            Unlocks first = p.RecordSolved("a", new Score(10, 6, 1), DateTime.UtcNow, null, id => pars[id]);
+            Assert.That(first.NewGold, Is.EqualTo(new[] { "cycles", "crew" }));
+            Assert.That((first.GoldBefore, first.GoldAfter), Is.EqualTo((0, 2)));
+            Assert.That(first.Workshop, Is.Empty);
+            Unlocks second = p.RecordSolved("a", new Score(12, 5, 1), DateTime.UtcNow, null, id => pars[id]);
+            Assert.That(second.NewGold, Is.EqualTo(new[] { "size" }), "the older, faster solve still counts for cycles");
+            Assert.That(second.Workshop.Select(w => w.Key), Is.EqualTo(new[] { Workshop.RandomCases }));
+            Assert.That(Rewards.TotalGold(p, id => pars[id]), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void WorkshopItemsAreInGoldOrder()
+        {
+            var golds = Workshop.Items.Select(i => i.Gold).ToList();
+            Assert.That(golds, Is.Ordered);
+            Assert.That(golds.Last(), Is.LessThanOrEqualTo(Rewards.PossibleGold(TestUtil.LevelIds.Select(TestUtil.LoadLevel))));
         }
 
         [Test]

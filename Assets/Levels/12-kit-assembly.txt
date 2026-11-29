@@ -6,6 +6,7 @@ brief: If a bay never gets its part, the robot waiting for the crate shows up in
 allow: MOVE GRAB DROP JMP WAIT HALT REPEAT
 tests: 3
 tick-limit: 800
+par: cycles 34; size 17; crew 3
 
 map:
 #######

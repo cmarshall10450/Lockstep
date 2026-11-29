@@ -6,6 +6,7 @@ brief: A full shelf makes DROP wait and an empty one makes GRAB wait, so the rob
 allow: MOVE GRAB DROP JMP WAIT HALT REPEAT
 tests: 3
 tick-limit: 600
+par: cycles 51; size 11; crew 2
 
 map:
 ##########

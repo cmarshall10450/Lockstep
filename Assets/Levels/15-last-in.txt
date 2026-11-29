@@ -1,0 +1,17 @@
+id: 15-last-in
+title: Last In
+brief: Overtime. The Stockroom again, but shelf S is a stack: GRAB takes the newest crate, and Z still wants them in order.
+brief: Two crates on the shelf come back out the wrong way round. Keep it to one at a time.
+allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT JIF REPEAT
+tests: 3
+tick-limit: 800
+par: cycles 57; size 13; crew 2
+
+map:
+##########
+#A1.S2..Z#
+##########
+
+input A: random 6 1..9; gap 1..4
+output Z: ordered
+shelf S: capacity 2; stack

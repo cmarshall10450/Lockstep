@@ -1,52 +1,28 @@
 @1
 MOVE N
-loop:
+REPEAT
   GRAB
   LOCK bridge
   MOVE S
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
+  MOVE E 7
   MOVE S
   DROP
   MOVE N
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
+  MOVE W 7
   MOVE N
   UNLOCK bridge
-  JMP loop
+END
 @2
 MOVE N
-loop:
+REPEAT
   GRAB
   LOCK bridge
   MOVE S
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
-  MOVE W
+  MOVE W 7
   MOVE S
   DROP
   MOVE N
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
-  MOVE E
+  MOVE E 7
   MOVE N
   UNLOCK bridge
-  JMP loop
+END

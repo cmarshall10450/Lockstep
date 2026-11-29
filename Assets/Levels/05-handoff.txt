@@ -4,6 +4,7 @@ brief: Robot 1 can't reach Z and robot 2 can't reach A. Meet in the middle.
 allow: MOVE GRAB DROP JMP WAIT HALT REPEAT
 tests: 3
 tick-limit: 500
+par: cycles 44; size 14; crew 2
 
 map:
 #########

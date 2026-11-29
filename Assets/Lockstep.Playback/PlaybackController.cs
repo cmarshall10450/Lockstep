@@ -25,6 +25,9 @@ namespace Lockstep.Playback
 
     public enum CratePlace { Floor, Carried, Input, Shelf, Machine }
 
+    /// <summary>What a robot did during one tick, for the robot lanes.</summary>
+    public enum LaneState { Working, Moving, Waiting, Halted }
+
     public readonly struct CrateView
     {
         public readonly int Id;
@@ -81,19 +84,112 @@ namespace Lockstep.Playback
         public float Fraction => (float)(Time - Frame);
 
         /// <summary>Compiles and simulates one visible test case. False if the code has errors (see Compiled).</summary>
-        public bool Run(Solution solution, int caseIndex)
+        public bool Run(Solution solution, int caseIndex) =>
+            RunCase(solution, Evaluator.VisibleCase(Level, caseIndex), caseIndex);
+
+        /// <summary>Simulates a fresh random case, like Submit's hidden one, from <paramref name="seed"/>.</summary>
+        public bool RunRandom(Solution solution, ulong seed) =>
+            RunCase(solution, Evaluator.HiddenCase(Level, seed), -1);
+
+        /// <summary>The seed of the case on screen when it's a random one.</summary>
+        public ulong Seed => Sim != null ? Sim.Case.Seed : 0;
+
+        bool RunCase(Solution solution, TestCase testCase, int caseIndex)
         {
             Compiled = CompiledSolution.Compile(Level, solution);
             Sim = null;
+            lanes = null;
             Time = 0;
             Playing = false;
             if (Compiled.HasErrors) return false;
 
             CaseIndex = caseIndex;
-            Sim = new Simulation(Level, Evaluator.VisibleCase(Level, caseIndex), Compiled, recordHistory: true);
+            Sim = new Simulation(Level, testCase, Compiled, recordHistory: true);
             Sim.Run();
             Playing = true;
             return true;
+        }
+
+        LaneState[][] lanes;
+
+        /// <summary>Per robot, what it did during each tick of the run (index = tick).</summary>
+        public LaneState[][] Lanes()
+        {
+            if (Sim == null) return new LaneState[0][];
+            if (lanes != null) return lanes;
+            int ticks = LastTick;
+            lanes = new LaneState[Level.RobotCount][];
+            for (int r = 0; r < lanes.Length; r++)
+            {
+                var lane = new LaneState[ticks];
+                for (int k = 0; k < ticks; k++)
+                {
+                    RobotState a = Sim.History[k].Robots[r], b = Sim.History[k + 1].Robots[r];
+                    lane[k] = a.Halted ? LaneState.Halted
+                        : a.Pos != b.Pos ? LaneState.Moving
+                        : b.Blocked != BlockReason.None ? LaneState.Waiting
+                        : LaneState.Working;
+                }
+                lanes[r] = lane;
+            }
+            return lanes;
+        }
+
+        /// <summary>
+        /// Who is waiting for what in the frame on screen, one line per waiting robot, e.g.
+        /// "Robot 2 waits for lock 'bridge' (held by robot 1)".
+        /// </summary>
+        public List<string> DescribeWaits()
+        {
+            var lines = new List<string>();
+            if (Sim == null) return lines;
+            SimState s = FrameState(Frame + 1); // waits are recorded in the state after the tick they happened in
+            for (int i = 0; i < s.Robots.Length; i++)
+            {
+                RobotState r = s.Robots[i];
+                if (r.Halted || r.Blocked == BlockReason.None) continue;
+                Instr[] prog = Sim.Programs[i].Instructions;
+                if (r.Pc >= prog.Length) continue;
+                Instr ins = prog[r.Pc];
+                string what;
+                switch (r.Blocked)
+                {
+                    case BlockReason.Signal: what = "signal '" + Sim.Symbols.ChannelNames[ins.Arg] + "'"; break;
+                    case BlockReason.Lock:
+                    {
+                        int holder = s.LockHolders[ins.Arg];
+                        bool tool = Level.RackOfTool(Sim.Symbols.LockNames[ins.Arg]) >= 0;
+                        what = (tool ? "the " + Sim.Symbols.LockNames[ins.Arg] : "lock '" + Sim.Symbols.LockNames[ins.Arg] + "'") + (holder >= 0 ? " (held by robot " + (holder + 1) + ")" : "");
+                        break;
+                    }
+                    case BlockReason.Shelf:
+                    {
+                        ShelfSpec shelf = Level.Shelves[Sim.TargetOf(ins, r.Pos).Index];
+                        what = ins.Op == Op.Grab ? "a crate on shelf " + shelf.Id : "room on shelf " + shelf.Id;
+                        break;
+                    }
+                    case BlockReason.Machine:
+                    {
+                        MachineSpec m = Level.Machines[Sim.TargetOf(ins, r.Pos).Index];
+                        what = ins.Op == Op.Grab ? "assembler " + m.Id + " to finish" : "a free bay on assembler " + m.Id;
+                        break;
+                    }
+                    default:
+                        what = "a crate at input " + Level.Inputs[Sim.TargetOf(ins, r.Pos).Index].Id;
+                        break;
+                }
+                lines.Add("Robot " + (i + 1) + " waits for " + what);
+            }
+            return lines;
+        }
+
+        /// <summary>The source line each robot is on at a frame (0 when halted or off the end).</summary>
+        public int LineAt(int frame, int robot)
+        {
+            if (Sim == null) return 0;
+            RobotState r = FrameState(frame).Robots[robot];
+            Instr[] prog = Sim.Programs[robot].Instructions;
+            return r.Halted || r.Pc >= prog.Length ? 0 : prog[r.Pc].Line;
         }
 
         public void Clear()

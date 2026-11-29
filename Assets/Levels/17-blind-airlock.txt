@@ -1,0 +1,21 @@
+id: 17-blind-airlock
+title: Blind Airlock
+brief: Overtime. The Airlock without signals. Robots can only see what's next to them.
+brief: From the plate, robot 2 can tell whether robot 1 is waiting just north of it (JIF BLOCKED N).
+allow: MOVE GRAB DROP JMP WAIT HALT JIF REPEAT
+tests: 3
+tick-limit: 1500
+par: cycles 129; size 24; crew 2
+
+map:
+##########
+#A1..D..Z#
+####d#####
+#Y.....2B#
+##########
+
+input A: random 4 1..9; gap 2..8
+input B: random 4 1..9; gap 2..8
+output Z: accept all
+output Y: accept all
+door D:

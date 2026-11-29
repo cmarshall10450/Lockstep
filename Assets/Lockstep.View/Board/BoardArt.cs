@@ -86,7 +86,23 @@ namespace Lockstep.View
         [ColorUsage(false, true)] public Color VisorHalted = new Color(0.08f, 0.09f, 0.1f);
         [ColorUsage(false, true)] public Color VisorFailed = new Color(3.0f, 0.25f, 0.2f);
 
-        public Color RobotColor(int robot) => RobotColors[robot % RobotColors.Length];
+        /// <summary>The paint job in use (a workshop unlock), or null for the standard colours. Not saved in the asset.</summary>
+        [System.NonSerialized] public Color[] PaintOverride;
+
+        /// <summary>Alternative robot colour sets: name, then colours. The first is the standard set.</summary>
+        public static readonly (string Name, Color[] Colors)[] PaintJobs =
+        {
+            ("Factory", null),
+            ("Safety", new[] { new Color(0.98f, 0.8f, 0.1f), new Color(0.95f, 0.45f, 0.08f), new Color(0.2f, 0.75f, 0.3f), new Color(0.85f, 0.15f, 0.15f), new Color(0.92f, 0.92f, 0.9f), new Color(0.25f, 0.5f, 0.95f) }),
+            ("Pastel", new[] { new Color(0.98f, 0.72f, 0.7f), new Color(0.65f, 0.82f, 0.98f), new Color(0.72f, 0.92f, 0.7f), new Color(0.88f, 0.75f, 0.98f), new Color(0.99f, 0.9f, 0.62f), new Color(0.65f, 0.93f, 0.9f) }),
+            ("Night Shift", new[] { new Color(0.1f, 0.95f, 0.85f), new Color(0.95f, 0.2f, 0.75f), new Color(0.6f, 0.95f, 0.15f), new Color(0.55f, 0.4f, 1f), new Color(1f, 0.55f, 0.1f), new Color(0.2f, 0.6f, 1f) }),
+        };
+
+        public Color RobotColor(int robot)
+        {
+            Color[] colors = PaintOverride != null && PaintOverride.Length > 0 ? PaintOverride : RobotColors;
+            return colors[robot % colors.Length];
+        }
 
         public Color CrateColor(int value) => CrateColors[((value % 10) + 10) % 10];
     }

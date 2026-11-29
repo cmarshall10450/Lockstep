@@ -4,6 +4,7 @@ brief: Two robots, two lanes. Both programs run at the same time, one instructio
 allow: MOVE GRAB DROP JMP HALT REPEAT
 tests: 3
 tick-limit: 500
+par: cycles 37; size 12; crew 2
 
 map:
 #######

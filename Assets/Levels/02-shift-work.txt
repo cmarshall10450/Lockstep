@@ -6,6 +6,7 @@ brief: REPEAT and END take no ticks. JMP label also jumps back, but costs a tick
 allow: MOVE GRAB DROP JMP HALT REPEAT
 tests: 1
 tick-limit: 500
+par: cycles 57; size 6; crew 1
 
 map:
 #######

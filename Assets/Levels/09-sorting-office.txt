@@ -6,6 +6,7 @@ brief: JIF can also look around: JIF BLOCKED E label (wall or robot to the east)
 allow: MOVE GRAB DROP JMP WAIT HALT JIF REPEAT
 tests: 3
 tick-limit: 500
+par: cycles 75; size 12; crew 1
 
 map:
 ###A###

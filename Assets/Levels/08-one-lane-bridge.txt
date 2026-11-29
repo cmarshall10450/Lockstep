@@ -5,6 +5,7 @@ brief: LOCK name waits until nobody else holds it, then takes it. UNLOCK name gi
 allow: MOVE GRAB DROP JMP WAIT HALT SIGNAL AWAIT LOCK UNLOCK REPEAT
 tests: 3
 tick-limit: 1000
+par: cycles 123; size 24; crew 2
 
 map:
 ##########
