@@ -1009,3 +1009,232 @@
     position: absolute;
     visibility: hidden;
 }
+
+/* ---- progression: card links, NEW chips, floor plan, manual, unlocks ---- */
+
+.card-links {
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 6px;
+}
+.link-button {
+    margin: 0 4px;
+    padding: 3px 12px;
+    font-size: 12px;
+    color: var(--muted);
+}
+.op-chip--clickable:hover {
+    background-color: #3A2E50;
+}
+.op-chip--component {
+    background-color: #1E3238;
+    color: #7FD6C8;
+}
+.op-chip--new {
+    border-width: 1px;
+    border-color: #FFCB6B;
+    color: #FFE3A3;
+}
+.op-chip__new {
+    margin-left: 4px;
+    font-size: 9px;
+    color: #FFCB6B;
+    -unity-font-style: bold;
+}
+
+.select-card {
+    width: 92%;
+    max-width: 1500px;
+    max-height: 88%;
+    padding: 20px 24px 18px 24px;
+    background-color: var(--panel);
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 10px;
+}
+.select-summary {
+    color: var(--muted);
+    font-size: 12px;
+}
+.chapter-columns {
+    margin-top: 14px;
+    flex-shrink: 1;
+}
+.chapter-columns .unity-scroll-view__content-container {
+    flex-direction: row;
+    align-items: flex-start;
+}
+.chapter {
+    width: 250px;
+    margin-right: 14px;
+    padding: 12px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: var(--border);
+    background-color: var(--panel-2);
+}
+.chapter--locked {
+    opacity: 0.55;
+}
+.chapter__number {
+    color: var(--faint);
+    font-size: 11px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+}
+.chapter__name {
+    margin: 2px 0 4px 0;
+    color: #FFFFFF;
+    font-size: 17px;
+    -unity-font-style: bold;
+}
+.chapter__count {
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 8px;
+}
+.level-node {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 0 6px 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    -unity-text-align: middle-left;
+}
+.level-node--current {
+    border-color: var(--accent);
+    border-width: 2px;
+}
+.level-node--solved {
+    background-color: #1C3326;
+}
+.level-node--locked {
+    opacity: 0.5;
+}
+.level-node__mark {
+    width: 26px;
+    -unity-font-style: bold;
+    font-size: 14px;
+    color: var(--muted);
+}
+.level-node--solved .level-node__mark {
+    color: var(--success);
+}
+.level-node__title {
+    flex-grow: 1;
+    flex-shrink: 1;
+    white-space: normal;
+}
+.level-node__new {
+    font-size: 10px;
+    color: #FFCB6B;
+    -unity-font-style: bold;
+}
+.select-reason {
+    margin-top: 10px;
+    color: #FFCB6B;
+    min-height: 18px;
+}
+
+.manual {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    width: 560px;
+    height: 440px;
+    padding: 14px 16px;
+    background-color: rgba(21, 26, 33, 0.97);
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 10px;
+}
+.manual--hidden {
+    display: none;
+}
+.manual-body {
+    flex-direction: row;
+    flex-grow: 1;
+    margin-top: 8px;
+}
+.manual-index {
+    width: 150px;
+    margin-right: 12px;
+}
+.manual-entry {
+    margin: 0 0 3px 0;
+    padding: 4px 8px;
+    -unity-text-align: middle-left;
+    font-size: 13px;
+}
+.manual-entry--selected {
+    background-color: #2D3A4E;
+    border-color: var(--accent);
+    color: #FFFFFF;
+}
+.manual-entry--locked {
+    color: var(--faint);
+}
+.manual-heading {
+    margin: 8px 0 4px 2px;
+    color: var(--faint);
+    font-size: 10px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+}
+.manual-page {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+.manual-title {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: #FFFFFF;
+}
+.manual-syntax {
+    margin-top: 6px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background-color: #12161C;
+    color: #C792EA;
+}
+.manual-ticks {
+    margin-top: 4px;
+    color: var(--faint);
+    font-size: 12px;
+}
+.manual-text {
+    margin-top: 10px;
+    white-space: normal;
+    color: var(--text);
+}
+.manual-example {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background-color: #12161C;
+    white-space: normal;
+}
+
+.results-unlocks {
+    margin-top: 10px;
+}
+.results-unlock {
+    margin-top: 4px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background-color: #2A2614;
+    color: #FFE3A3;
+    white-space: normal;
+}
+.results-actions {
+    flex-direction: row;
+    justify-content: center;
+}
+.results-actions > .text-button {
+    margin-left: 6px;
+    margin-right: 6px;
+}
+.results-next {
+    background-color: #1F5C3A;
+    color: #FFFFFF;
+}

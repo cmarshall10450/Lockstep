@@ -17,6 +17,10 @@
         <ui:Button name="settingsButton" class="icon-button settings-button" tooltip="Settings" />
       </ui:VisualElement>
 
+      <ui:VisualElement class="card-links">
+        <ui:Button name="levelsButton" class="link-button" text="All levels" tooltip="The floor plan: every chapter and level (L)" />
+        <ui:Button name="manualButton" class="link-button" text="Manual" tooltip="How each instruction and machine works (M)" />
+      </ui:VisualElement>
       <ui:Label name="levelBrief" class="level-brief" />
       <ui:VisualElement name="opChips" class="op-chips" />
 
@@ -77,7 +81,43 @@
           <ui:Label class="stat-name" text="robots" />
         </ui:VisualElement>
       </ui:VisualElement>
-      <ui:Button name="resultsClose" class="text-button" text="Close" />
+      <ui:VisualElement name="resultsUnlocks" class="results-unlocks" />
+      <ui:VisualElement class="results-actions">
+        <ui:Button name="resultsClose" class="text-button" text="Close" />
+        <ui:Button name="resultsNext" class="text-button results-next" text="Next level" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- Reference beside the editors, so it stays open while you code. -->
+    <ui:VisualElement name="manual" class="manual manual--hidden">
+      <ui:VisualElement class="settings-header">
+        <ui:Label class="settings-title" text="Manual" />
+        <ui:Button name="manualClose" class="icon-button" text="X" tooltip="Close (M)" />
+      </ui:VisualElement>
+      <ui:VisualElement class="manual-body">
+        <ui:ScrollView name="manualIndex" class="manual-index" />
+        <ui:ScrollView name="manualPage" class="manual-page">
+          <ui:Label name="manualTitle" class="manual-title" />
+          <ui:Label name="manualSyntax" class="manual-syntax" />
+          <ui:Label name="manualTicks" class="manual-ticks" />
+          <ui:Label name="manualText" class="manual-text" />
+          <ui:Label name="manualExample" class="manual-example" />
+        </ui:ScrollView>
+      </ui:VisualElement>
+    </ui:VisualElement>
+
+    <ui:VisualElement name="levelSelect" class="modal modal--hidden">
+      <ui:VisualElement class="select-card">
+        <ui:VisualElement class="settings-header">
+          <ui:VisualElement>
+            <ui:Label class="settings-title" text="Floor plan" />
+            <ui:Label name="selectSummary" class="select-summary" />
+          </ui:VisualElement>
+          <ui:Button name="selectClose" class="icon-button" text="X" tooltip="Close (Esc)" />
+        </ui:VisualElement>
+        <ui:ScrollView name="chapterColumns" class="chapter-columns" mode="Horizontal" />
+        <ui:Label name="selectReason" class="select-reason" />
+      </ui:VisualElement>
     </ui:VisualElement>
 
     <ui:VisualElement name="settings" class="modal modal--hidden">
@@ -102,6 +142,10 @@
           <ui:Button name="fontReset" class="text-button font-reset" text="Default" />
         </ui:VisualElement>
         <ui:Label name="fontPreview" class="font-preview" text="loop: MOVE E   ; preview" />
+
+        <ui:Label class="settings-heading" text="PROGRESS" />
+        <ui:VisualElement name="unlockModes" class="segmented settings-row" />
+        <ui:Label name="unlockNote" class="settings-note" />
       </ui:VisualElement>
     </ui:VisualElement>
   </ui:VisualElement>

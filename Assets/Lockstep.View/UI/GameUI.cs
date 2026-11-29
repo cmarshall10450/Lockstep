@@ -22,6 +22,11 @@ namespace Lockstep.View
         public event Action<float> Scrubbed;
         /// <summary>The player changed a setting; the game applies and saves it.</summary>
         public event Action SettingsChanged;
+        /// <summary>A level picked on the floor plan, by index.</summary>
+        public event Action<int> LevelChosen;
+        public event Action OpenLevels, ResultsNext;
+        /// <summary>A manual page was shown (so it no longer counts as unread).</summary>
+        public event Action<string> ManualPageShown;
 
         readonly VisualElement documentRoot, root;
         readonly BoardArt art;
@@ -49,6 +54,16 @@ namespace Lockstep.View
         readonly ScrollView resolutionList;
         readonly Label resolutionNote, fontSizeValue, fontPreview;
         readonly List<Button> displayButtons = new List<Button>();
+        readonly List<Button> unlockButtons = new List<Button>();
+        readonly Label unlockNote;
+
+        // Progression: floor plan, manual, unlocks on the results panel.
+        readonly VisualElement levelSelect, manual, resultsUnlocks;
+        readonly ScrollView chapterColumns, manualIndex;
+        readonly Label selectSummary, selectReason, manualTitle, manualSyntax, manualTicks, manualText, manualExample;
+        readonly Button resultsNext;
+        HashSet<string> manualUnlocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string manualKey;
 
         public GameUI(VisualElement documentRoot, BoardArt boardArt, Font uiFont, Font codeFont)
         {
@@ -142,6 +157,50 @@ namespace Lockstep.View
             root.Q<Button>("fontLarger").clicked += () => SetFontSize(settings.EditorFontSize + 1);
             root.Q<Button>("fontReset").clicked += () => SetFontSize(GameSettings.DefaultFontSize);
 
+            unlockNote = root.Q<Label>("unlockNote");
+            var unlockModes = root.Q("unlockModes");
+            foreach (bool all in new[] { false, true })
+            {
+                bool mode = all;
+                var b = new Button(() =>
+                {
+                    settings.UnlockAll = mode;
+                    RefreshSettings();
+                    SettingsChanged?.Invoke();
+                }) { text = all ? "Every level open" : "Campaign" };
+                b.AddToClassList("segment");
+                unlockModes.Add(b);
+                unlockButtons.Add(b);
+            }
+
+            levelSelect = root.Q("levelSelect");
+            chapterColumns = root.Q<ScrollView>("chapterColumns");
+            selectSummary = root.Q<Label>("selectSummary");
+            selectReason = root.Q<Label>("selectReason");
+            root.Q<Button>("selectClose").clicked += HideLevelSelect;
+            levelSelect.RegisterCallback<ClickEvent>(e => { if (e.target == levelSelect) HideLevelSelect(); });
+            root.Q<Button>("levelsButton").clicked += () => OpenLevels?.Invoke();
+
+            manual = root.Q("manual");
+            manualIndex = root.Q<ScrollView>("manualIndex");
+            manualTitle = root.Q<Label>("manualTitle");
+            manualSyntax = root.Q<Label>("manualSyntax");
+            manualTicks = root.Q<Label>("manualTicks");
+            manualText = root.Q<Label>("manualText");
+            manualExample = root.Q<Label>("manualExample");
+            manualExample.enableRichText = true;
+            if (codeFont != null)
+            {
+                manualSyntax.style.unityFontDefinition = FontDefinition.FromFont(codeFont);
+                manualExample.style.unityFontDefinition = FontDefinition.FromFont(codeFont);
+            }
+            root.Q<Button>("manualClose").clicked += CloseManual;
+            root.Q<Button>("manualButton").clicked += ToggleManual;
+
+            resultsUnlocks = root.Q("resultsUnlocks");
+            resultsNext = root.Q<Button>("resultsNext");
+            resultsNext.clicked += () => ResultsNext?.Invoke();
+
             foreach (bool fullscreen in new[] { false, true })
             {
                 bool mode = fullscreen;
@@ -210,26 +269,54 @@ namespace Lockstep.View
 
         // ---- level ----
 
-        public void ShowLevel(int index, int count, LevelDef level, string error)
+        /// <param name="chapter">Shown after the level number, e.g. "TIMING"; null for none.</param>
+        /// <param name="topics">Manual topics the level uses (instructions, then machines).</param>
+        /// <param name="introduced">The topics this level is the first to use; their chips say NEW.</param>
+        public void ShowLevel(int index, int count, LevelDef level, string error, string chapter,
+            IReadOnlyList<string> topics, ICollection<string> introduced, bool hasPrev, bool hasNext)
         {
-            levelNumber.text = "LEVEL " + (index + 1) + " OF " + count;
+            ShowLevelHeader(index, count, level, error, chapter, topics, introduced, hasPrev, hasNext);
+            BuildLevelParts(level);
+        }
+
+        /// <summary>The level card's header, brief and chips, without touching the robot windows.</summary>
+        public void ShowLevelHeader(int index, int count, LevelDef level, string error, string chapter,
+            IReadOnlyList<string> topics, ICollection<string> introduced, bool hasPrev, bool hasNext)
+        {
+            levelNumber.text = "LEVEL " + (index + 1) + " OF " + count + (string.IsNullOrEmpty(chapter) ? "" : "  ·  " + chapter.ToUpperInvariant());
             levelTitle.text = level != null ? level.Title : "Broken level";
             levelBrief.text = level != null ? level.Brief : error;
-            prevLevel.SetEnabled(index > 0);
-            nextLevel.SetEnabled(index < count - 1);
+            prevLevel.SetEnabled(hasPrev);
+            nextLevel.SetEnabled(hasNext);
 
             opChips.Clear();
-            if (level != null)
+            if (topics != null)
             {
-                foreach (Op op in OpNames.All)
+                foreach (string topic in topics)
                 {
-                    if (!level.IsAllowed(op)) continue;
-                    var chip = new Label(OpNames.Name(op));
+                    string key = topic;
+                    bool isNew = introduced != null && introduced.Contains(topic);
+                    var chip = new VisualElement { tooltip = (isNew ? "New here: " : "") + "click to read about " + topic };
+                    chip.style.flexDirection = FlexDirection.Row;
                     chip.AddToClassList("op-chip");
+                    chip.AddToClassList("op-chip--clickable");
+                    if (Lockstep.Playback.Manual.Find(topic) != null && !IsOp(topic)) chip.AddToClassList("op-chip--component");
+                    chip.EnableInClassList("op-chip--new", isNew);
+                    chip.Add(new Label(topic) { pickingMode = PickingMode.Ignore });
+                    if (isNew)
+                    {
+                        var tag = new Label("NEW") { pickingMode = PickingMode.Ignore };
+                        tag.AddToClassList("op-chip__new");
+                        chip.Add(tag);
+                    }
+                    chip.RegisterCallback<ClickEvent>(_ => OpenManual(key));
                     opChips.Add(chip);
                 }
             }
+        }
 
+        void BuildLevelParts(LevelDef level)
+        {
             int robots = level != null ? level.RobotCount : 0;
             BuildWindows(robots, level);
 
@@ -291,6 +378,139 @@ namespace Lockstep.View
             HideResults();
             ClearWorldLabels();
             RefreshChips();
+        }
+
+        static bool IsOp(string topic) => OpNames.TryParse(topic, out _);
+
+        // ---- floor plan ----
+
+        public sealed class LevelNode
+        {
+            public int Index;
+            public string Title;
+            public bool Open, Solved, Current, HasNew;
+            public string Reason;
+        }
+
+        public sealed class ChapterNode
+        {
+            public int Number;
+            public string Name;
+            public bool Open;
+            public int Solved;
+            public readonly List<LevelNode> Levels = new List<LevelNode>();
+        }
+
+        public bool LevelSelectOpen => !levelSelect.ClassListContains("modal--hidden");
+
+        public void ShowLevelSelect(IReadOnlyList<ChapterNode> chapters, string summary)
+        {
+            chapterColumns.Clear();
+            selectSummary.text = summary;
+            selectReason.text = "";
+            foreach (ChapterNode ch in chapters)
+            {
+                var column = new VisualElement();
+                column.AddToClassList("chapter");
+                column.EnableInClassList("chapter--locked", !ch.Open);
+                column.Add(Styled(new Label(ch.Number > 0 ? "CHAPTER " + ch.Number : "EXTRA"), "chapter__number"));
+                column.Add(Styled(new Label(ch.Name), "chapter__name"));
+                column.Add(Styled(new Label(ch.Solved + " of " + ch.Levels.Count + " solved" + (ch.Open ? "" : "  ·  locked")), "chapter__count"));
+                foreach (LevelNode node in ch.Levels)
+                {
+                    LevelNode n = node;
+                    var b = new Button(() =>
+                    {
+                        if (n.Open) LevelChosen?.Invoke(n.Index);
+                        else selectReason.text = n.Reason;
+                    }) { tooltip = n.Open ? "Play " + n.Title : n.Reason };
+                    b.AddToClassList("level-node");
+                    b.EnableInClassList("level-node--solved", n.Solved);
+                    b.EnableInClassList("level-node--locked", !n.Open);
+                    b.EnableInClassList("level-node--current", n.Current);
+                    b.Add(Styled(new Label(n.Solved ? "✓" : n.Open ? (n.Index + 1).ToString() : "—") { pickingMode = PickingMode.Ignore }, "level-node__mark"));
+                    b.Add(Styled(new Label(n.Open || n.Solved ? n.Title : "Locked") { pickingMode = PickingMode.Ignore }, "level-node__title"));
+                    if (n.HasNew && n.Open && !n.Solved) b.Add(Styled(new Label("NEW") { pickingMode = PickingMode.Ignore }, "level-node__new"));
+                    column.Add(b);
+                }
+                chapterColumns.Add(column);
+            }
+            levelSelect.RemoveFromClassList("modal--hidden");
+            levelSelect.BringToFront();
+        }
+
+        public void HideLevelSelect() => levelSelect.AddToClassList("modal--hidden");
+
+        static T Styled<T>(T element, string cls) where T : VisualElement
+        {
+            element.AddToClassList(cls);
+            return element;
+        }
+
+        // ---- manual ----
+
+        public bool ManualOpen => !manual.ClassListContains("manual--hidden");
+
+        /// <summary>The pages the player can read; the rest show as locked in the index.</summary>
+        public void SetManualPages(HashSet<string> unlocked)
+        {
+            manualUnlocked = unlocked ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (ManualOpen) RefreshManual();
+        }
+
+        public void OpenManual(string key)
+        {
+            if (key != null && manualUnlocked.Contains(key)) manualKey = key;
+            if (manualKey == null || !manualUnlocked.Contains(manualKey))
+            {
+                manualKey = null;
+                foreach (var p in Lockstep.Playback.Manual.Pages)
+                    if (manualUnlocked.Contains(p.Key)) { manualKey = p.Key; break; }
+            }
+            manual.RemoveFromClassList("manual--hidden");
+            manual.BringToFront();
+            RefreshManual();
+        }
+
+        public void CloseManual() => manual.AddToClassList("manual--hidden");
+
+        public void ToggleManual()
+        {
+            if (ManualOpen) CloseManual();
+            else OpenManual(manualKey);
+        }
+
+        void RefreshManual()
+        {
+            manualIndex.Clear();
+            bool machines = false;
+            manualIndex.Add(Styled(new Label("INSTRUCTIONS"), "manual-heading"));
+            foreach (var page in Lockstep.Playback.Manual.Pages)
+            {
+                if (!machines && !IsOp(page.Key))
+                {
+                    machines = true;
+                    manualIndex.Add(Styled(new Label("MACHINES"), "manual-heading"));
+                }
+                string key = page.Key;
+                bool open = manualUnlocked.Contains(key);
+                var b = new Button(() => OpenManual(key)) { text = open ? page.Title : "???", tooltip = open ? page.Syntax : "Not met yet" };
+                b.AddToClassList("manual-entry");
+                b.EnableInClassList("manual-entry--selected", key == manualKey);
+                b.EnableInClassList("manual-entry--locked", !open);
+                b.SetEnabled(open);
+                manualIndex.Add(b);
+            }
+
+            var p = manualKey != null ? Lockstep.Playback.Manual.Find(manualKey) : null;
+            manualTitle.text = p != null ? p.Title : "Nothing here yet";
+            manualSyntax.text = p != null ? p.Syntax : "";
+            manualSyntax.style.display = p != null ? DisplayStyle.Flex : DisplayStyle.None;
+            manualTicks.text = p != null && p.Ticks.Length > 0 ? "Takes " + p.Ticks : "";
+            manualText.text = p != null ? p.Body : "Pages open as you reach the levels that use them.";
+            manualExample.text = p != null ? SyntaxHighlighter.ToRichText(p.Example, null) : "";
+            manualExample.style.display = p != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (p != null) ManualPageShown?.Invoke(p.Key);
         }
 
         // ---- robot windows ----
@@ -457,8 +677,12 @@ namespace Lockstep.View
 
         // ---- results ----
 
-        public void ShowResults(Evaluation evaluation)
+        public void ShowResults(Evaluation evaluation, IReadOnlyList<string> unlocks = null, bool canGoNext = false)
         {
+            resultsUnlocks.Clear();
+            if (unlocks != null)
+                foreach (string line in unlocks) resultsUnlocks.Add(Styled(new Label(line), "results-unlock"));
+            resultsNext.style.display = evaluation.Passed && canGoNext ? DisplayStyle.Flex : DisplayStyle.None;
             results.RemoveFromClassList("results--hidden");
             results.BringToFront();
             resultsTitle.text = evaluation.Passed ? "Solved!" : "Not yet";
@@ -529,6 +753,11 @@ namespace Lockstep.View
                 displayButtons[i].EnableInClassList("segment--selected", (i == 1) == settings.Fullscreen);
 
             fontSizeValue.text = settings.EditorFontSize + " px";
+            for (int i = 0; i < unlockButtons.Count; i++)
+                unlockButtons[i].EnableInClassList("segment--selected", (i == 1) == settings.UnlockAll);
+            unlockNote.text = settings.UnlockAll
+                ? "Every level is open. Your solves still count towards the campaign."
+                : "Levels open as you solve them. You can always skip one level in a chapter.";
 
             Vector2Int current = settings.Current;
             Vector2Int display = GameSettings.DisplaySize;

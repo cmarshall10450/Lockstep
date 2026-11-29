@@ -37,6 +37,44 @@ namespace Lockstep.Playback
             }
             return entries;
         }
+
+        /// <summary>
+        /// The campaign beside the level files, or null if there isn't one (or it's broken; the
+        /// error says why). Without a campaign every level is open, in file order.
+        /// </summary>
+        public static Campaign LoadCampaign(string directory, out string error)
+        {
+            error = null;
+            string path = System.IO.Path.Combine(directory, Campaign.FileName);
+            if (!File.Exists(path)) return null;
+            try
+            {
+                return Campaign.Parse(File.ReadAllText(path));
+            }
+            catch (CampaignFormatException e)
+            {
+                error = e.Message;
+                return null;
+            }
+        }
+
+        /// <summary>Puts entries in campaign order; levels the campaign doesn't list go last, in file order.</summary>
+        public static List<Entry> InCampaignOrder(List<Entry> entries, Campaign campaign)
+        {
+            if (campaign == null) return entries;
+            var byId = new Dictionary<string, Entry>(StringComparer.Ordinal);
+            var rest = new List<Entry>();
+            foreach (Entry e in entries)
+            {
+                if (e.Level != null && campaign.Contains(e.Level.Id) && !byId.ContainsKey(e.Level.Id)) byId[e.Level.Id] = e;
+                else rest.Add(e);
+            }
+            var ordered = new List<Entry>();
+            foreach (string id in campaign.Order)
+                if (byId.TryGetValue(id, out Entry e)) ordered.Add(e);
+            ordered.AddRange(rest);
+            return ordered;
+        }
     }
 
     /// <summary>The player's code for each level, saved as &lt;level id&gt;.lks.</summary>

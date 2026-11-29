@@ -86,6 +86,12 @@ The UI has no default Unity theme (`LockstepTheme.tss` is empty), so `LockstepUI
 - **Levels:** in the editor the game reads `Assets/Levels` directly. A build has no `Assets` folder, so `LevelsBuildStep` (in `Assets/Lockstep.View/Editor`) copies the level files into `Assets/StreamingAssets/Levels` just before each build and deletes the copy afterwards. `Assets/Levels` stays the only copy in the repo.
 - **Platforms:** level files are read with plain file IO, which works for desktop builds. Android and WebGL keep StreamingAssets inside the package and would need `UnityWebRequest` or `TextAsset`s.
 
+## Progression
+
+`Assets/Levels/campaign.cfg` puts the levels into five chapters (First Shift, Timing, Sharing, Machines, Capstone). Only a passing **Submit** (visible cases plus a hidden one) counts as solving a level. A chapter opens when the chapters it comes after each have at most one level unsolved, and inside a chapter a level opens when at most one level before it is unsolved, so being stuck on one puzzle never blocks the rest (a test checks this for every level). Progress, best scores and read manual pages are saved in `progress.txt` under Unity's persistent data path.
+
+**All levels** (or L) opens the floor plan; **Manual** (or M) opens a reference page for every instruction and machine you have reached. Chips on the level card open their page, and those new in a level say NEW; its first page opens by itself the first time. Settings > Progress switches every level open for testing, as does the `-unlock-all` launch flag.
+
 ## Levels
 
 | # | Level | Teaches |

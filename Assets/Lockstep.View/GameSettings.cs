@@ -17,6 +17,7 @@ namespace Lockstep.View
         const string HeightKey = "lockstep.resolution.height";
         const string FullscreenKey = "lockstep.fullscreen";
         const string FontKey = "lockstep.editor.fontSize";
+        const string UnlockAllKey = "lockstep.unlockAll";
 
         /// <summary>
         /// The resolutions offered: the common desktop and laptop sizes (16:9, 16:10, 21:9, 4:3),
@@ -34,6 +35,8 @@ namespace Lockstep.View
         public int Height;
         public bool Fullscreen;
         public int EditorFontSize = DefaultFontSize;
+        /// <summary>Every level open regardless of progress (for testing; also the -unlock-all launch flag).</summary>
+        public bool UnlockAll;
 
         /// <summary>True once the player has picked a resolution; until then the game keeps Unity's.</summary>
         public bool HasResolution => Width > 0 && Height > 0;
@@ -46,6 +49,7 @@ namespace Lockstep.View
                 Height = PlayerPrefs.GetInt(HeightKey, 0),
                 Fullscreen = PlayerPrefs.GetInt(FullscreenKey, Screen.fullScreen ? 1 : 0) == 1,
                 EditorFontSize = Mathf.Clamp(PlayerPrefs.GetInt(FontKey, DefaultFontSize), MinFontSize, MaxFontSize),
+                UnlockAll = PlayerPrefs.GetInt(UnlockAllKey, 0) == 1,
             };
         }
 
@@ -55,6 +59,7 @@ namespace Lockstep.View
             PlayerPrefs.SetInt(HeightKey, Height);
             PlayerPrefs.SetInt(FullscreenKey, Fullscreen ? 1 : 0);
             PlayerPrefs.SetInt(FontKey, EditorFontSize);
+            PlayerPrefs.SetInt(UnlockAllKey, UnlockAll ? 1 : 0);
             PlayerPrefs.Save();
         }
 

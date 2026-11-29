@@ -20,6 +20,9 @@ namespace Lockstep.View.Editor
 
         public int callbackOrder => 0;
 
+        /// <summary>Same name as Lockstep.Playback.Campaign.FileName (this assembly doesn't reference Playback).</summary>
+        const string CampaignFile = "campaign.cfg";
+
         public void OnPreprocessBuild(BuildReport report)
         {
             RemoveCopy();
@@ -30,6 +33,9 @@ namespace Lockstep.View.Editor
                 File.Copy(file, Path.Combine(Target, Path.GetFileName(file)), true);
                 count++;
             }
+            // The campaign (chapter order and unlock rules) ships beside the levels.
+            string campaign = Path.Combine(Source, CampaignFile);
+            if (File.Exists(campaign)) File.Copy(campaign, Path.Combine(Target, CampaignFile), true);
             AssetDatabase.Refresh();
             Debug.Log("Lockstep: copied " + count + " level files to " + Target + " for the build.");
 

@@ -34,6 +34,11 @@ namespace Lockstep.View
         List<LevelLibrary.Entry> levels = new List<LevelLibrary.Entry>();
         int levelIndex;
         SolutionStore store;
+        Campaign campaign;
+        Progress progress;
+        string progressPath;
+        // The -unlock-all launch flag; the Settings switch is saved in GameSettings.
+        bool unlockAllFlag;
         GameSettings settings;
         Solution solution;
         PlaybackController playback;
@@ -73,17 +78,152 @@ namespace Lockstep.View
             Hook();
             ui.SelectSpeed(speedIndex);
 
-            levels = LevelLibrary.LoadAll(LevelsFolder);
+            progressPath = Path.Combine(Application.persistentDataPath, "progress.txt");
+            progress = Progress.Load(progressPath);
+            unlockAllFlag = Array.IndexOf(Environment.GetCommandLineArgs(), "-unlock-all") >= 0;
+
+            campaign = LevelLibrary.LoadCampaign(LevelsFolder, out string campaignError);
+            if (campaignError != null) Debug.LogWarning("Lockstep: " + campaignError + " (every level is open)");
+            levels = LevelLibrary.InCampaignOrder(LevelLibrary.LoadAll(LevelsFolder), campaign);
             if (levels.Count == 0) ui.ShowOutcome("No levels found in " + LevelsFolder, false);
-            else LoadLevel(0);
+            else LoadLevel(StartingLevel());
+        }
+
+        // ---- progression ----
+
+        bool UnlockAll => unlockAllFlag || settings.UnlockAll || campaign == null;
+
+        string IdOf(int index) => levels[index].Level != null ? levels[index].Level.Id : null;
+
+        bool IsSolved(string id) => progress.IsSolved(id);
+
+        bool IsOpen(int index)
+        {
+            string id = IdOf(index);
+            return UnlockAll || id == null || campaign.IsOpen(id, IsSolved);
+        }
+
+        LevelDef LevelById(string id)
+        {
+            foreach (var e in levels)
+                if (e.Level != null && e.Level.Id == id) return e.Level;
+            return null;
+        }
+
+        /// <summary>Where the player left off, or the first open level they haven't solved.</summary>
+        int StartingLevel()
+        {
+            for (int i = 0; i < levels.Count; i++)
+                if (IdOf(i) == progress.LastLevel && IsOpen(i)) return i;
+            for (int i = 0; i < levels.Count; i++)
+                if (IsOpen(i) && !IsSolved(IdOf(i))) return i;
+            return 0;
+        }
+
+        int NeighbourOpen(int from, int step)
+        {
+            for (int i = from + step; i >= 0 && i < levels.Count; i += step)
+                if (IsOpen(i)) return i;
+            return -1;
+        }
+
+        /// <summary>The next open level after this one that isn't solved yet, else the next open one.</summary>
+        int NextToPlay()
+        {
+            for (int i = levelIndex + 1; i < levels.Count; i++)
+                if (IsOpen(i) && !IsSolved(IdOf(i))) return i;
+            for (int i = 0; i < levelIndex; i++)
+                if (IsOpen(i) && !IsSolved(IdOf(i))) return i;
+            return NeighbourOpen(levelIndex, 1);
+        }
+
+        List<string> Introduced(string id) =>
+            campaign != null && campaign.Contains(id) ? Manual.Introduced(campaign, LevelById, id) : new List<string>();
+
+        void RefreshManualPages()
+        {
+            var open = new List<LevelDef>();
+            for (int i = 0; i < levels.Count; i++)
+                if (levels[i].Level != null && IsOpen(i)) open.Add(levels[i].Level);
+            ui.SetManualPages(Manual.Unlocked(open));
+        }
+
+        void SaveProgress()
+        {
+            try
+            {
+                progress.Save(progressPath);
+            }
+            catch (IOException e)
+            {
+                Debug.LogWarning("Couldn't save progress: " + e.Message);
+            }
+        }
+
+        void ShowFloorPlan()
+        {
+            var chapters = new List<GameUI.ChapterNode>();
+            var listed = new HashSet<int>();
+            if (campaign != null)
+            {
+                foreach (Chapter ch in campaign.Chapters)
+                {
+                    var node = new GameUI.ChapterNode { Number = ch.Number, Name = ch.Name, Open = UnlockAll || campaign.IsChapterOpen(ch, IsSolved) };
+                    foreach (string id in ch.Levels)
+                    {
+                        int i = levels.FindIndex(e => e.Level != null && e.Level.Id == id);
+                        if (i < 0) continue;
+                        listed.Add(i);
+                        node.Levels.Add(LevelNode(i));
+                        if (IsSolved(id)) node.Solved++;
+                    }
+                    chapters.Add(node);
+                }
+            }
+            var extra = new GameUI.ChapterNode { Number = 0, Name = campaign == null ? "Levels" : "Extras", Open = true };
+            for (int i = 0; i < levels.Count; i++)
+            {
+                if (listed.Contains(i)) continue;
+                extra.Levels.Add(LevelNode(i));
+                if (IsSolved(IdOf(i))) extra.Solved++;
+            }
+            if (extra.Levels.Count > 0) chapters.Add(extra);
+
+            int solved = 0;
+            for (int i = 0; i < levels.Count; i++) if (IdOf(i) != null && IsSolved(IdOf(i))) solved++;
+            ui.ShowLevelSelect(chapters, solved + " of " + levels.Count + " levels solved" + (UnlockAll && campaign != null ? "  ·  every level open (Settings)" : ""));
+        }
+
+        GameUI.LevelNode LevelNode(int i)
+        {
+            string id = IdOf(i);
+            return new GameUI.LevelNode
+            {
+                Index = i,
+                Title = levels[i].Level != null ? levels[i].Level.Title : "Broken level",
+                Open = IsOpen(i),
+                Solved = id != null && IsSolved(id),
+                Current = i == levelIndex,
+                HasNew = id != null && Introduced(id).Count > 0,
+                Reason = id != null && campaign != null ? campaign.LockReason(id, IsSolved) : "",
+            };
         }
 
         void OnDisable() => SaveCode();
 
         void Hook()
         {
-            ui.PrevLevel += () => { if (levelIndex > 0) LoadLevel(levelIndex - 1); };
-            ui.NextLevel += () => { if (levelIndex < levels.Count - 1) LoadLevel(levelIndex + 1); };
+            ui.PrevLevel += () => { int i = NeighbourOpen(levelIndex, -1); if (i >= 0) LoadLevel(i); };
+            ui.NextLevel += () => { int i = NeighbourOpen(levelIndex, 1); if (i >= 0) LoadLevel(i); };
+            ui.OpenLevels += ShowFloorPlan;
+            ui.LevelChosen += i => { ui.HideLevelSelect(); if (IsOpen(i)) LoadLevel(i); };
+            ui.ResultsNext += () => { int i = NextToPlay(); ui.HideResults(); if (i >= 0) LoadLevel(i); };
+            ui.ManualPageShown += topic =>
+            {
+                if (progress.HasSeen(topic)) return;
+                progress.MarkSeen(topic);
+                SaveProgress();
+            };
             ui.Run += Run;
             ui.Submit += Submit;
             ui.ResetView += () => boardCamera.ResetView();
@@ -104,6 +244,9 @@ namespace Lockstep.View
             {
                 settings.Save();
                 settings.ApplyDisplay();
+                // The unlock switch changes which levels and manual pages are open.
+                RefreshManualPages();
+                if (levels.Count > 0) ShowLevelHeader();
             };
         }
 
@@ -140,7 +283,15 @@ namespace Lockstep.View
                 if (Input.GetKeyDown(KeyCode.Escape)) ui.CloseSettings();
                 return;
             }
-            if (ui.IsTyping || playback == null) return;
+            if (ui.LevelSelectOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.L)) ui.HideLevelSelect();
+                return;
+            }
+            if (ui.IsTyping) return;
+            if (Input.GetKeyDown(KeyCode.L)) { ShowFloorPlan(); return; }
+            if (Input.GetKeyDown(KeyCode.M)) { ui.ToggleManual(); return; }
+            if (playback == null) return;
             if (Input.GetKeyDown(KeyCode.Space)) PlayPause();
             else if (Input.GetKeyDown(KeyCode.RightArrow)) playback.StepForward();
             else if (Input.GetKeyDown(KeyCode.LeftArrow)) playback.StepBack();
@@ -180,7 +331,20 @@ namespace Lockstep.View
             lastTime = 0;
 
             LevelLibrary.Entry entry = levels[index];
-            ui.ShowLevel(index, levels.Count, entry.Level, entry.Error);
+            ShowLevelHeader(full: true);
+            RefreshManualPages();
+            if (entry.Level != null)
+            {
+                progress.LastLevel = entry.Level.Id;
+                SaveProgress();
+                // The first time a level brings in something new, open its manual page.
+                foreach (string topic in Introduced(entry.Level.Id))
+                {
+                    if (progress.HasSeen(topic)) continue;
+                    ui.OpenManual(topic);
+                    break;
+                }
+            }
             if (entry.Level == null)
             {
                 playback = null;
@@ -199,6 +363,19 @@ namespace Lockstep.View
             ui.SetRunStale(false);
             for (int r = 0; r < entry.Level.RobotCount; r++) ui.SetCode(r, solution.Sources[r], entry.Level);
             CompileLive();
+        }
+
+        void ShowLevelHeader(bool full = false)
+        {
+            LevelLibrary.Entry entry = levels[levelIndex];
+            string id = entry.Level != null ? entry.Level.Id : null;
+            Chapter chapter = id != null && campaign != null ? campaign.ChapterOf(id) : null;
+            if (full) ui.ShowLevel(levelIndex, levels.Count, entry.Level, entry.Error, chapter != null ? chapter.Name : null,
+                Manual.TopicsOf(entry.Level), id != null ? Introduced(id) : null,
+                NeighbourOpen(levelIndex, -1) >= 0, NeighbourOpen(levelIndex, 1) >= 0);
+            else ui.ShowLevelHeader(levelIndex, levels.Count, entry.Level, entry.Error, chapter != null ? chapter.Name : null,
+                Manual.TopicsOf(entry.Level), id != null ? Introduced(id) : null,
+                NeighbourOpen(levelIndex, -1) >= 0, NeighbourOpen(levelIndex, 1) >= 0);
         }
 
         void OnCodeChanged(int robot, string text)
@@ -270,7 +447,26 @@ namespace Lockstep.View
                 return;
             }
             notice = "";
-            ui.ShowResults(Evaluator.Evaluate(CurrentLevel, compiled, (ulong)DateTime.UtcNow.Ticks));
+            Evaluation evaluation = Evaluator.Evaluate(CurrentLevel, compiled, (ulong)DateTime.UtcNow.Ticks);
+            var lines = new List<string>();
+            if (evaluation.Passed)
+            {
+                bool first = !progress.IsSolved(CurrentLevel.Id);
+                Unlocks unlocks = progress.RecordSolved(CurrentLevel.Id, evaluation.Score, DateTime.UtcNow, campaign);
+                SaveProgress();
+                if (first) lines.Add("Level solved: " + (progress.SolvedCount) + " of " + levels.Count + " done.");
+                foreach (Chapter ch in unlocks.Chapters) lines.Add("Chapter " + ch.Number + " open: " + ch.Name);
+                foreach (string id in unlocks.Levels)
+                {
+                    LevelDef level = LevelById(id);
+                    List<string> news = Introduced(id);
+                    lines.Add("Unlocked: " + (level != null ? level.Title : id) + (news.Count > 0 ? "  (new: " + string.Join(", ", news) + ")" : ""));
+                }
+                RefreshManualPages();
+                ShowLevelHeader();
+            }
+            int next = NextToPlay();
+            ui.ShowResults(evaluation, lines, next >= 0 && next != levelIndex);
         }
 
         void PlayPause()
