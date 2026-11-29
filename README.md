@@ -51,9 +51,8 @@ dotnet run --project Tools/Lockstep.Cli -- eval Assets/Levels/06-rush-hour.txt A
 
 ## Playing in Unity
 
-1. In Unity Hub, choose **Add project from disk** and pick this folder. Open it with Unity 6 (Built-in or URP both work).
-2. Unity generates `ProjectSettings/` and `Packages/` on first open. Commit those.
-3. Open any scene (the default one is fine) and press **Play**. `GreyboxBootstrap` builds the whole game from code, so there's no scene to set up.
+1. In Unity Hub, choose **Add project from disk** and pick this folder. Open it with Unity 6.3 LTS (6000.3), the version in `ProjectSettings/ProjectVersion.txt`. The project uses the Built-in render pipeline.
+2. Open `Assets/Scenes/Main.unity` (or any scene) and press **Play**. `GreyboxBootstrap` builds the whole game from code, so the scene only needs a camera and a light.
 4. Write code for each robot in the left panel. Then:
    - **Run** simulates the chosen test case and plays it back.
    - **< / >** step one tick; the slider scrubs; 1x–64x sets the speed.
@@ -62,7 +61,12 @@ dotnet run --project Tools/Lockstep.Cli -- eval Assets/Levels/06-rush-hour.txt A
 
 Run the tests under **Window → General → Test Runner → EditMode**. These are the same tests `dotnet test` runs.
 
-The greybox reads levels from `Assets/Levels` on disk, so it works in the editor only. Builds will need the levels moved to `StreamingAssets` or loaded as `TextAsset`s.
+### Building a standalone game
+
+**File → Build Profiles → Windows → Build And Run** makes a `.exe` that runs in its own window (`Build/` is git-ignored).
+- **Levels:** in the editor the greybox reads `Assets/Levels` directly. A build has no `Assets` folder, so `LevelsBuildStep` (in `Assets/Lockstep.View/Editor`) copies the level files into `Assets/StreamingAssets/Levels` just before each build and deletes the copy afterwards. `Assets/Levels` stays the only copy in the repo.
+- **Shader:** the board is made of primitives created at runtime, so nothing in the scene references the Standard shader. It's in **Always Included Shaders** (Project Settings → Graphics) so builds don't strip it and draw everything magenta. If you switch to URP, include URP's Lit shader there instead.
+- **Platforms:** level files are read with plain file IO, which works for desktop builds. Android and WebGL keep StreamingAssets inside the package and would need `UnityWebRequest` or `TextAsset`s.
 
 ## Levels
 

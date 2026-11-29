@@ -13,6 +13,9 @@
 *.mdb.meta
 sysinfo.txt
 crashlytics-build.properties
+# Copy of Assets/Levels made during a player build (see LevelsBuildStep); removed after the build
+/Assets/StreamingAssets/Levels/
+/Assets/StreamingAssets/Levels.meta
 # Unity-generated IDE files at the project root (the Tools/ projects are hand-written and kept)
 /*.csproj
 /*.sln

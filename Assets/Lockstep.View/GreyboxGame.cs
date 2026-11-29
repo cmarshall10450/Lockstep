@@ -40,7 +40,13 @@ namespace Lockstep.View
         GUIStyle errorStyle;
         GUIStyle goodStyle;
 
+        // The editor reads Assets/Levels directly. A build has no Assets folder, so the build
+        // step (Lockstep.View.Editor.LevelsBuildStep) ships the same files in StreamingAssets.
+#if UNITY_EDITOR
         static string LevelsFolder => Path.Combine(Application.dataPath, "Levels");
+#else
+        static string LevelsFolder => Path.Combine(Application.streamingAssetsPath, "Levels");
+#endif
 
         void Start()
         {
