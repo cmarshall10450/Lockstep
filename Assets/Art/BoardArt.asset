@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6ad41eb23698024ab53f428d0e98680, type: 3}
+  m_Name: BoardArt
+  m_EditorClassIdentifier: Lockstep.View::Lockstep.View.BoardArt
+  Floor: {fileID: 1559452472744859991, guid: 3e5c758a77984664cae45110d817bab1, type: 3}
+  WallSide: {fileID: 2100000, guid: 451c18ec2fa09964e96848e0fde105c4, type: 2}
+  WallTop: {fileID: 2100000, guid: 7bc95d145b0b3e64691f9ae9b234e1c7, type: 2}
+  InputPad: {fileID: 2087496208495737927, guid: c6ec2640432cde9438c9a8ed6f585047, type: 3}
+  OutputPad: {fileID: 1071527100999152712, guid: 8e01c31b9ccfe2e498aac89c79b23724, type: 3}
+  Plinth: {fileID: 2939795197421702712, guid: 23b4163afc35f84428b2cc823a80c674, type: 3}
+  Robot: {fileID: 4472833650567931838, guid: 8fac50b6779d5fa47b7c8a8da9bc5423, type: 3}
+  Crate: {fileID: 5815399698195664396, guid: d2b8a888194d41f4bbb423b5e1dc9334, type: 3}
+  FailMarker: {fileID: 8661326404512052829, guid: 8b60db2c71cccb2479e52a37e61c618e, type: 3}
+  RobotColors:
+  - {r: 0.98, g: 0.55, b: 0.16, a: 1}
+  - {r: 0.22, g: 0.62, b: 0.98, a: 1}
+  - {r: 0.55, g: 0.86, b: 0.28, a: 1}
+  - {r: 0.86, g: 0.4, b: 0.88, a: 1}
+  - {r: 0.98, g: 0.84, b: 0.22, a: 1}
+  - {r: 0.26, g: 0.86, b: 0.8, a: 1}
+  - {r: 0.98, g: 0.42, b: 0.48, a: 1}
+  - {r: 0.58, g: 0.58, b: 0.98, a: 1}
+  - {r: 0.8, g: 0.62, b: 0.44, a: 1}
+  CrateColors:
+  - {r: 0.62, g: 0.64, b: 0.68, a: 1}
+  - {r: 0.36, g: 0.62, b: 0.86, a: 1}
+  - {r: 0.32, g: 0.74, b: 0.8, a: 1}
+  - {r: 0.36, g: 0.78, b: 0.56, a: 1}
+  - {r: 0.58, g: 0.8, b: 0.36, a: 1}
+  - {r: 0.84, g: 0.82, b: 0.34, a: 1}
+  - {r: 0.94, g: 0.7, b: 0.3, a: 1}
+  - {r: 0.94, g: 0.54, b: 0.3, a: 1}
+  - {r: 0.9, g: 0.4, b: 0.36, a: 1}
+  - {r: 0.84, g: 0.38, b: 0.62, a: 1}
+  Background: {r: 0.075, g: 0.085, b: 0.105, a: 1}
+  VisorRunning: {r: 0.55, g: 1.6, b: 2.2, a: 1}
+  VisorWaiting: {r: 2.4, g: 1.4, b: 0.2, a: 1}
+  VisorHalted: {r: 0.08, g: 0.09, b: 0.1, a: 1}
+  VisorFailed: {r: 3, g: 0.25, b: 0.2, a: 1}

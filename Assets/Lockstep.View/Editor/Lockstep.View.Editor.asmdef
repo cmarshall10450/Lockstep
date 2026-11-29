@@ -1,7 +1,11 @@
 {
     "name": "Lockstep.View.Editor",
     "rootNamespace": "Lockstep.View.Editor",
-    "references": [],
+    "references": [
+        "Lockstep.View",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
     "includePlatforms": [
         "Editor"
     ],

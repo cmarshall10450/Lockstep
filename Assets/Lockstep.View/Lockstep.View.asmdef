@@ -3,7 +3,9 @@
     "rootNamespace": "Lockstep.View",
     "references": [
         "Lockstep.Sim",
-        "Lockstep.Playback"
+        "Lockstep.Playback",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using Lockstep.Sim;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Lockstep.View
+{
+    /// <summary>
+    /// Code editor for one robot's program. A multiline TextField does the editing with its own
+    /// text made transparent; under it, lined up with the field's text, sit a syntax-coloured copy
+    /// of the source, a band on the line the robot is running, and squiggles under compile errors.
+    /// A gutter on the left numbers the lines.
+    /// </summary>
+    public sealed class CodeEditor : VisualElement
+    {
+        const string Indent = "  ";
+
+        public event Action<string> Changed;
+        /// <summary>Ctrl+Enter inside the editor.</summary>
+        public event Action RunRequested;
+
+        readonly ScrollView scroll;
+        readonly VisualElement gutter;
+        readonly VisualElement stack;
+        readonly VisualElement lineBand;
+        readonly VisualElement squiggles;
+        readonly Label coloured;
+        readonly TextField input;
+        readonly List<Label> lineNumbers = new List<Label>();
+
+        TextElement textElement;
+        LevelDef level;
+        Diagnostic[] diagnostics = new Diagnostic[0];
+        int runningLine;
+        Vector2 textOrigin;
+        float lineHeight = 18f;
+        float charWidth = 8f;
+
+        public CodeEditor()
+        {
+            AddToClassList("code-editor");
+
+            scroll = new ScrollView(ScrollViewMode.VerticalAndHorizontal);
+            scroll.AddToClassList("code-scroll");
+            Add(scroll);
+
+            var content = new VisualElement();
+            content.AddToClassList("code-content");
+            scroll.Add(content);
+
+            gutter = new VisualElement { pickingMode = PickingMode.Ignore };
+            gutter.AddToClassList("code-gutter");
+            content.Add(gutter);
+
+            stack = new VisualElement();
+            stack.AddToClassList("code-stack");
+            content.Add(stack);
+
+            lineBand = new VisualElement { pickingMode = PickingMode.Ignore };
+            lineBand.AddToClassList("code-line-band");
+            stack.Add(lineBand);
+
+            squiggles = new VisualElement { pickingMode = PickingMode.Ignore };
+            squiggles.AddToClassList("code-squiggles");
+            squiggles.generateVisualContent += DrawSquiggles;
+            stack.Add(squiggles);
+
+            coloured = new Label { pickingMode = PickingMode.Ignore, enableRichText = true };
+            coloured.AddToClassList("code-text");
+            coloured.AddToClassList("code-coloured");
+            stack.Add(coloured);
+
+            input = new TextField { multiline = true, selectAllOnFocus = false, selectAllOnMouseUp = false };
+            input.AddToClassList("code-input");
+            input.RegisterValueChangedCallback(OnInput);
+            input.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
+            input.RegisterCallback<NavigationMoveEvent>(OnNavigation, TrickleDown.TrickleDown);
+            stack.Add(input);
+
+            textElement = input.Q<TextElement>();
+            textElement?.AddToClassList("code-text");
+            textElement?.RegisterCallback<GeometryChangedEvent>(_ => Relayout());
+        }
+
+        public string Text => input.value;
+
+        /// <summary>True while the player is typing here, so global shortcuts leave keys alone.</summary>
+        public bool HasFocus => input.focusController?.focusedElement is VisualElement focused && (focused == input || input.Contains(focused));
+
+        public void SetFont(Font font)
+        {
+            if (font == null) return;
+            var def = FontDefinition.FromFont(font);
+            input.style.unityFontDefinition = def;
+            coloured.style.unityFontDefinition = def;
+            gutter.style.unityFontDefinition = def;
+            schedule.Execute(Relayout);
+        }
+
+        public void SetText(string text, LevelDef forLevel)
+        {
+            level = forLevel;
+            input.SetValueWithoutNotify(Normalise(text));
+            scroll.scrollOffset = Vector2.zero;
+            Refresh();
+        }
+
+        public void SetDiagnostics(Diagnostic[] list)
+        {
+            diagnostics = list ?? new Diagnostic[0];
+            squiggles.MarkDirtyRepaint();
+        }
+
+        /// <summary>Highlights the line a robot is on (1-based), or none with 0.</summary>
+        public void SetRunningLine(int line, Color color)
+        {
+            if (line == runningLine && lineBand.resolvedStyle.backgroundColor == color) return;
+            runningLine = line;
+            lineBand.style.backgroundColor = color;
+            PlaceLineBand();
+        }
+
+        /// <summary>Puts the cursor on a diagnostic and selects the text it covers.</summary>
+        public void Select(int line, int column, int length)
+        {
+            string text = input.value;
+            int index = 0;
+            for (int l = 1; l < line && index < text.Length; l++)
+            {
+                int next = text.IndexOf('\n', index);
+                if (next < 0) { index = text.Length; break; }
+                index = next + 1;
+            }
+            int start = Mathf.Min(text.Length, index + Mathf.Max(0, column - 1));
+            int end = Mathf.Min(text.Length, start + Mathf.Max(1, length));
+            input.Focus();
+            input.SelectRange(start, end);
+            scroll.ScrollTo(lineNumbers.Count >= line && line > 0 ? lineNumbers[line - 1] : (VisualElement)input);
+        }
+
+        public void FocusInput() => input.Focus();
+
+        static string Normalise(string text) => (text ?? string.Empty).Replace("\r\n", "\n").Replace("\t", Indent);
+
+        void OnInput(ChangeEvent<string> evt)
+        {
+            string text = Normalise(evt.newValue);
+            if (text != evt.newValue)
+            {
+                int cursor = input.cursorIndex;
+                input.SetValueWithoutNotify(text);
+                input.SelectRange(cursor + 1, cursor + 1);
+            }
+            Refresh();
+            Changed?.Invoke(text);
+        }
+
+        void OnKeyDown(KeyDownEvent evt)
+        {
+            if ((evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter) && (evt.ctrlKey || evt.commandKey))
+            {
+                evt.StopImmediatePropagation();
+                focusController?.IgnoreEvent(evt);
+                RunRequested?.Invoke();
+                return;
+            }
+            if (evt.keyCode == KeyCode.Tab || evt.character == '\t')
+            {
+                evt.StopImmediatePropagation();
+                focusController?.IgnoreEvent(evt);
+                if (evt.keyCode == KeyCode.Tab && !evt.shiftKey) InsertAtCursor(Indent);
+            }
+        }
+
+        void OnNavigation(NavigationMoveEvent evt)
+        {
+            // Tab indents code instead of moving focus to the next control.
+            if (evt.direction == NavigationMoveEvent.Direction.Next || evt.direction == NavigationMoveEvent.Direction.Previous)
+            {
+                evt.StopPropagation();
+                focusController?.IgnoreEvent(evt);
+            }
+        }
+
+        void InsertAtCursor(string text)
+        {
+            string value = input.value;
+            int a = Mathf.Clamp(Mathf.Min(input.cursorIndex, input.selectIndex), 0, value.Length);
+            int b = Mathf.Clamp(Mathf.Max(input.cursorIndex, input.selectIndex), 0, value.Length);
+            input.value = value.Substring(0, a) + text + value.Substring(b);
+            input.SelectRange(a + text.Length, a + text.Length);
+        }
+
+        void Refresh()
+        {
+            coloured.text = SyntaxHighlighter.ToRichText(input.value, level);
+            int lines = 1;
+            foreach (char c in input.value) if (c == '\n') lines++;
+            while (lineNumbers.Count < lines)
+            {
+                var number = new Label((lineNumbers.Count + 1).ToString()) { pickingMode = PickingMode.Ignore };
+                number.AddToClassList("code-line-number");
+                gutter.Add(number);
+                lineNumbers.Add(number);
+            }
+            for (int i = 0; i < lineNumbers.Count; i++)
+                lineNumbers[i].style.display = i < lines ? DisplayStyle.Flex : DisplayStyle.None;
+            Relayout();
+        }
+
+        /// <summary>Lines the overlays up with where the text field actually draws its text.</summary>
+        void Relayout()
+        {
+            if (textElement == null || float.IsNaN(textElement.layout.width)) return;
+
+            Vector2 size1 = textElement.MeasureTextSize("M", 0, MeasureMode.Undefined, 0, MeasureMode.Undefined);
+            Vector2 size2 = textElement.MeasureTextSize("M\nM", 0, MeasureMode.Undefined, 0, MeasureMode.Undefined);
+            Vector2 size10 = textElement.MeasureTextSize("MMMMMMMMMM", 0, MeasureMode.Undefined, 0, MeasureMode.Undefined);
+            if (size2.y - size1.y > 1f) lineHeight = size2.y - size1.y;
+            if (size10.x > 1f) charWidth = size10.x / 10f;
+
+            Rect content = textElement.contentRect;
+            Vector2 origin = stack.WorldToLocal(textElement.LocalToWorld(content.position));
+            if ((origin - textOrigin).sqrMagnitude > 0.01f)
+            {
+                textOrigin = origin;
+                coloured.style.left = origin.x;
+                coloured.style.top = origin.y;
+                gutter.style.paddingTop = origin.y;
+            }
+            foreach (Label number in lineNumbers) number.style.height = lineHeight;
+            PlaceLineBand();
+            squiggles.MarkDirtyRepaint();
+        }
+
+        void PlaceLineBand()
+        {
+            bool show = runningLine > 0 && runningLine <= lineNumbers.Count;
+            lineBand.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (show)
+            {
+                lineBand.style.top = textOrigin.y + (runningLine - 1) * lineHeight;
+                lineBand.style.height = lineHeight;
+            }
+        }
+
+        void DrawSquiggles(MeshGenerationContext ctx)
+        {
+            if (diagnostics.Length == 0) return;
+            Painter2D painter = ctx.painter2D;
+            painter.strokeColor = new Color(1f, 0.36f, 0.36f);
+            painter.lineWidth = 1.4f;
+            painter.lineJoin = LineJoin.Round;
+            foreach (Diagnostic d in diagnostics)
+            {
+                float x0 = textOrigin.x + (d.Column - 1) * charWidth;
+                float x1 = x0 + Mathf.Max(1, d.Length) * charWidth;
+                float y = textOrigin.y + d.Line * lineHeight - 1.5f;
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(x0, y));
+                bool up = true;
+                for (float x = x0 + 2.5f; x <= x1 + 0.01f; x += 2.5f)
+                {
+                    painter.LineTo(new Vector2(x, up ? y - 2f : y));
+                    up = !up;
+                }
+                painter.Stroke();
+            }
+        }
+    }
+}

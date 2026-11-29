@@ -1,0 +1,321 @@
+using System.Collections.Generic;
+using Lockstep.Playback;
+using Lockstep.Sim;
+using UnityEngine;
+
+namespace Lockstep.View
+{
+    /// <summary>Something the UI overlay should label, anchored to a point in the world.</summary>
+    public struct WorldLabel
+    {
+        public string Key;
+        public Vector3 World;
+        public string Text;
+        /// <summary>USS class for the label's look: robot, crate, tile or count.</summary>
+        public string Kind;
+        public Color Color;
+    }
+
+    /// <summary>
+    /// The 3D board. Grid (x, y) maps to world (x, 0, -y): east is +X, south is -Z, and a tile's
+    /// top surface is at y = 0. Everything is drawn from the prefabs in <see cref="BoardArt"/>.
+    /// </summary>
+    public sealed class BoardView : MonoBehaviour
+    {
+        public const float WallHeight = 0.55f;
+        /// <summary>Tile names sit in the front-left corner, clear of a robot standing on the tile.</summary>
+        static readonly Vector3 TileLabelOffset = new Vector3(-0.3f, 0.02f, -0.26f);
+        static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
+        BoardArt art;
+        LevelDef level;
+        RobotView[] robots = new RobotView[0];
+        readonly Dictionary<int, GameObject> crates = new Dictionary<int, GameObject>();
+        readonly Dictionary<int, CratePlace> cratePlaces = new Dictionary<int, CratePlace>();
+        readonly List<WorldLabel> labels = new List<WorldLabel>();
+        readonly List<WorldLabel> staticLabels = new List<WorldLabel>();
+        GameObject failMarker;
+        Mesh wallMesh;
+        Renderer[] failRenderers = new Renderer[0];
+        MaterialPropertyBlock failBlock;
+
+        // Facing per robot for each tick of the current run: the direction of the move made during
+        // that tick, or the last move before it. Worked out from the recorded history, so scrubbing
+        // backwards faces the right way too.
+        float[][] yawDuring;
+        float[] idleYaw = new float[0];
+        Simulation facingFor;
+
+        public IReadOnlyList<WorldLabel> Labels => labels;
+        public LevelDef Level => level;
+
+        /// <summary>World-space box around the whole board, for framing the camera.</summary>
+        public Bounds WorldBounds { get; private set; }
+
+        public void Init(BoardArt boardArt)
+        {
+            art = boardArt;
+            failBlock = new MaterialPropertyBlock();
+        }
+
+        public static Vector3 Cell(Int2 p, float height = 0f) => new Vector3(p.X, height, -p.Y);
+
+        public static Vector3 Cell(Vec2 p, float height = 0f) => new Vector3(p.X, height, -p.Y);
+
+        public void Build(LevelDef newLevel)
+        {
+            Clear();
+            level = newLevel;
+
+            for (int y = 0; y < level.Height; y++)
+            {
+                for (int x = 0; x < level.Width; x++)
+                {
+                    var p = new Int2(x, y);
+                    switch (level.TileAt(p))
+                    {
+                        case TileKind.Floor:
+                            Spawn(art.Floor, Cell(p), "Floor " + p);
+                            break;
+                        case TileKind.Input:
+                            Spawn(art.InputPad, Cell(p), "Input " + p);
+                            InputSpec input = level.Inputs[level.InputIndexAt(p)];
+                            staticLabels.Add(new WorldLabel { Key = "in" + input.Id, World = Cell(p) + TileLabelOffset, Text = input.Id.ToString(), Kind = "tile", Color = Color.white });
+                            break;
+                        case TileKind.Output:
+                            Spawn(art.OutputPad, Cell(p), "Output " + p);
+                            OutputSpec output = level.Outputs[level.OutputIndexAt(p)];
+                            string text = output.Id.ToString();
+                            if (output.Accept.Kind != FilterKind.All) text += " " + output.Accept;
+                            if (output.Ordered) text += " ↑";
+                            staticLabels.Add(new WorldLabel { Key = "out" + output.Id, World = Cell(p) + TileLabelOffset, Text = text, Kind = "tile", Color = Color.white });
+                            break;
+                        // Walls are merged into one mesh below.
+                    }
+                }
+            }
+            BuildWalls();
+
+            var centre = new Vector3((level.Width - 1) / 2f, 0f, -(level.Height - 1) / 2f);
+            GameObject plinth = Spawn(art.Plinth, centre, "Plinth");
+            plinth.transform.localScale = new Vector3(level.Width + 0.5f, 1f, level.Height + 0.5f);
+
+            robots = new RobotView[level.RobotCount];
+            idleYaw = new float[level.RobotCount];
+            for (int r = 0; r < robots.Length; r++)
+            {
+                robots[r] = Instantiate(art.Robot, transform);
+                robots[r].name = "Robot " + (r + 1);
+                robots[r].SetPaint(art.RobotColor(r));
+                robots[r].SetVisor(art.VisorRunning);
+                idleYaw[r] = 90f; // facing east until it has moved
+                robots[r].Pose(Cell(level.RobotStarts[r]), idleYaw[r], 0f, true, 0f);
+            }
+
+            failMarker = Spawn(art.FailMarker, Vector3.zero, "Failure");
+            failRenderers = failMarker.GetComponentsInChildren<Renderer>();
+            failMarker.SetActive(false);
+
+            WorldBounds = new Bounds(centre + new Vector3(0f, 0.15f, 0f), new Vector3(level.Width + 0.5f, 1.2f, level.Height + 0.5f));
+            facingFor = null;
+        }
+
+        /// <summary>
+        /// Every '#' tile as one mesh: a top per tile, and sides only where the neighbour isn't a
+        /// wall. Separate blocks leave hairline seams where their touching faces show through.
+        /// Spaces in the map are empty void and get nothing.
+        /// </summary>
+        void BuildWalls()
+        {
+            bool IsWall(int x, int y)
+            {
+                var q = new Int2(x, y);
+                return level.InBounds(q) && level.TileAt(q) == TileKind.Wall && level.GlyphAt(q) == '#';
+            }
+
+            var kit = new MeshKit(2);
+            const float bottom = -0.12f, top = WallHeight;
+            for (int y = 0; y < level.Height; y++)
+            {
+                for (int x = 0; x < level.Width; x++)
+                {
+                    if (!IsWall(x, y)) continue;
+                    Vector3 c = Cell(new Int2(x, y));
+                    Vector3 V(float dx, float h, float dz) => c + new Vector3(dx, h, dz);
+                    Vector3 b0 = V(-0.5f, bottom, -0.5f), b1 = V(0.5f, bottom, -0.5f), b2 = V(0.5f, bottom, 0.5f), b3 = V(-0.5f, bottom, 0.5f);
+                    Vector3 t0 = V(-0.5f, top, -0.5f), t1 = V(0.5f, top, -0.5f), t2 = V(0.5f, top, 0.5f), t3 = V(-0.5f, top, 0.5f);
+                    kit.Quad(1, t0, t3, t2, t1);
+                    if (!IsWall(x, y - 1)) kit.Quad(0, b2, t2, t3, b3); // north (+z)
+                    if (!IsWall(x, y + 1)) kit.Quad(0, b0, t0, t1, b1); // south (-z)
+                    if (!IsWall(x + 1, y)) kit.Quad(0, b1, t1, t2, b2); // east (+x)
+                    if (!IsWall(x - 1, y)) kit.Quad(0, b3, t3, t0, b0); // west (-x)
+                }
+            }
+
+            wallMesh = kit.Build("Walls");
+            var walls = new GameObject("Walls");
+            walls.transform.SetParent(transform, false);
+            walls.AddComponent<MeshFilter>().sharedMesh = wallMesh;
+            walls.AddComponent<MeshRenderer>().sharedMaterials = new[] { art.WallSide, art.WallTop };
+        }
+
+        public void Clear()
+        {
+            if (wallMesh != null) Destroy(wallMesh);
+            wallMesh = null;
+            for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
+            crates.Clear();
+            cratePlaces.Clear();
+            labels.Clear();
+            staticLabels.Clear();
+            robots = new RobotView[0];
+            failMarker = null;
+            level = null;
+            facingFor = null;
+        }
+
+        GameObject Spawn(GameObject prefab, Vector3 pos, string name)
+        {
+            GameObject go = Instantiate(prefab, transform);
+            go.name = name;
+            go.transform.localPosition = pos;
+            return go;
+        }
+
+        void PrepareFacing(Simulation sim)
+        {
+            facingFor = sim;
+            int frames = sim.History.Count;
+            yawDuring = new float[robots.Length][];
+            for (int r = 0; r < robots.Length; r++)
+            {
+                var yaws = new float[frames];
+                // Before the first move, face the way the robot is about to go.
+                float last = 90f;
+                for (int k = 0; k + 1 < frames; k++)
+                {
+                    Int2 a = sim.History[k].Robots[r].Pos, b = sim.History[k + 1].Robots[r].Pos;
+                    if (a != b) { last = YawOf(b.X - a.X, b.Y - a.Y); break; }
+                }
+                for (int k = 0; k < frames; k++)
+                {
+                    if (k + 1 < frames)
+                    {
+                        Int2 a = sim.History[k].Robots[r].Pos, b = sim.History[k + 1].Robots[r].Pos;
+                        if (a != b) last = YawOf(b.X - a.X, b.Y - a.Y);
+                    }
+                    yaws[k] = last;
+                }
+                yawDuring[r] = yaws;
+            }
+        }
+
+        /// <summary>Grid step (dx, dy) as a yaw: north (-y) is 0, east 90, south 180, west 270.</summary>
+        static float YawOf(int dx, int dy)
+        {
+            if (dx > 0) return 90f;
+            if (dx < 0) return 270f;
+            return dy > 0 ? 180f : 0f;
+        }
+
+        /// <param name="snap">Skip smoothing (when paused, stepping or scrubbing).</param>
+        public void Render(PlaybackController pb, float deltaTime, bool snap)
+        {
+            if (level == null) return;
+            labels.Clear();
+            labels.AddRange(staticLabels);
+
+            bool hasRun = pb.HasRun;
+            if (hasRun && facingFor != pb.Sim) PrepareFacing(pb.Sim);
+            Failure failure = hasRun && pb.ShowingFailure ? pb.Sim.Failure : null;
+            SimState shown = hasRun ? pb.Shown : null;
+
+            for (int r = 0; r < robots.Length; r++)
+            {
+                RobotView robot = robots[r];
+                Vec2 pos = pb.RobotPosition(r);
+                float moving = 0f, yaw = idleYaw[r];
+                if (hasRun)
+                {
+                    int frame = pb.Frame;
+                    Int2 a = pb.FrameState(frame).Robots[r].Pos, b = pb.FrameState(frame + 1).Robots[r].Pos;
+                    if (a != b) moving = pb.Fraction;
+                    yaw = yawDuring[r][Mathf.Clamp(frame, 0, yawDuring[r].Length - 1)];
+                }
+                robot.Pose(Cell(pos), yaw, moving, snap, deltaTime);
+
+                Color paint = art.RobotColor(r);
+                Color visor = art.VisorRunning;
+                if (failure != null && System.Array.IndexOf(failure.Robots, r) >= 0) visor = art.VisorFailed;
+                else if (hasRun && shown.Robots[r].Halted)
+                {
+                    visor = art.VisorHalted;
+                    paint = Color.Lerp(paint, new Color(0.35f, 0.36f, 0.38f), 0.55f);
+                }
+                else if (hasRun && shown.Robots[r].Blocked != BlockReason.None) visor = art.VisorWaiting;
+                robot.SetPaint(paint);
+                robot.SetVisor(visor);
+
+                labels.Add(new WorldLabel { Key = "robot" + r, World = robot.transform.position + Vector3.up * 1.15f, Text = (r + 1).ToString(), Kind = "robot", Color = art.RobotColor(r) });
+            }
+
+            RenderCrates(pb, deltaTime, snap);
+
+            for (int i = 0; i < level.Inputs.Length; i++)
+            {
+                int waiting = pb.WaitingAt(i);
+                if (waiting > 1)
+                    labels.Add(new WorldLabel { Key = "count" + i, World = Cell(level.Inputs[i].Pos) + new Vector3(0.36f, 0.05f, 0.34f), Text = "+" + (waiting - 1), Kind = "count", Color = Color.white });
+            }
+
+            bool showMarker = failure != null && failure.HasPosition;
+            if (failMarker.activeSelf != showMarker) failMarker.SetActive(showMarker);
+            if (showMarker)
+            {
+                failMarker.transform.localPosition = Cell(failure.Position, 0.01f);
+                float pulse = 2.2f + Mathf.Sin(Time.unscaledTime * 6f) * 1.2f;
+                failBlock.SetColor(EmissionColorId, new Color(1f, 0.12f, 0.08f) * pulse);
+                foreach (Renderer rend in failRenderers) rend.SetPropertyBlock(failBlock);
+            }
+        }
+
+        void RenderCrates(PlaybackController pb, float deltaTime, bool snap)
+        {
+            var seen = new HashSet<int>();
+            float follow = 1f - Mathf.Exp(-deltaTime * 18f);
+            foreach (CrateView c in pb.Crates())
+            {
+                seen.Add(c.Id);
+                bool place = snap;
+                if (!crates.TryGetValue(c.Id, out GameObject crate))
+                {
+                    crate = Spawn(art.Crate, Cell(c.Pos), "Crate " + (c.Id + 1));
+                    var block = new MaterialPropertyBlock();
+                    block.SetColor("_BaseColor", art.CrateColor(c.Value));
+                    crate.GetComponentInChildren<Renderer>().SetPropertyBlock(block, 0);
+                    crates[c.Id] = crate;
+                    cratePlaces[c.Id] = c.Place;
+                    place = true; // a new crate appears in place, it doesn't fly in
+                }
+
+                Vector3 target;
+                if (c.Place == CratePlace.Carried && c.Carrier >= 0) target = robots[c.Carrier].CarryPosition;
+                else if (c.Place == CratePlace.Input) target = Cell(c.Pos, 0.04f);
+                else target = Cell(c.Pos);
+
+                // A crate riding on a robot sticks to it; changes of place (grab, drop) glide.
+                bool riding = c.Place == CratePlace.Carried && cratePlaces[c.Id] == CratePlace.Carried;
+                Vector3 now = crate.transform.position;
+                crate.transform.position = place || riding ? target : Vector3.Lerp(now, target, follow);
+                Quaternion turn = c.Place == CratePlace.Carried ? robots[c.Carrier].transform.rotation : Quaternion.identity;
+                crate.transform.rotation = place || riding ? turn : Quaternion.Slerp(crate.transform.rotation, turn, follow);
+                cratePlaces[c.Id] = c.Place;
+                if (!crate.activeSelf) crate.SetActive(true);
+
+                labels.Add(new WorldLabel { Key = "crate" + c.Id, World = crate.transform.position + Vector3.up * 0.33f, Text = c.Value.ToString(), Kind = "crate", Color = art.CrateColor(c.Value) });
+            }
+            foreach (var kv in crates)
+                if (!seen.Contains(kv.Key) && kv.Value.activeSelf) kv.Value.SetActive(false);
+        }
+    }
+}
