@@ -40,6 +40,11 @@ namespace Lockstep.View
         Mesh plinthMesh;
         Renderer[] failRenderers = new Renderer[0];
         MaterialPropertyBlock failBlock;
+        // Per input and output, in level order.
+        Conveyor[] conveyors = new Conveyor[0];
+        DeliveryBay[] bays = new DeliveryBay[0];
+        // Delivered crates riding a bay's lift down into the floor.
+        readonly Dictionary<int, DeliveryBay> sinking = new Dictionary<int, DeliveryBay>();
 
         // Facing per robot for each tick of the current run: the direction of the move made during
         // that tick, or the last move before it. Worked out from the recorded history, so scrubbing
@@ -77,6 +82,8 @@ namespace Lockstep.View
         {
             Clear();
             level = newLevel;
+            conveyors = new Conveyor[level.Inputs.Length];
+            bays = new DeliveryBay[level.Outputs.Length];
 
             for (int y = 0; y < level.Height; y++)
             {
@@ -89,13 +96,13 @@ namespace Lockstep.View
                             Spawn(art.Floor, Cell(p), "Floor " + p);
                             break;
                         case TileKind.Input:
-                            Spawn(art.InputPad, Cell(p), "Input " + p);
                             InputSpec input = level.Inputs[level.InputIndexAt(p)];
+                            conveyors[level.InputIndexAt(p)] = Spawn(art.InputPad, Cell(p), "Input " + p).GetComponent<Conveyor>();
                             staticLabels.Add(new WorldLabel { Key = "in" + input.Id, World = Cell(p) + TileLabelOffset, Text = input.Id.ToString(), Kind = "tile", Color = Color.white });
                             break;
                         case TileKind.Output:
-                            Spawn(art.OutputPad, Cell(p), "Output " + p);
                             OutputSpec output = level.Outputs[level.OutputIndexAt(p)];
+                            bays[level.OutputIndexAt(p)] = Spawn(art.OutputPad, Cell(p), "Output " + p).GetComponent<DeliveryBay>();
                             string text = output.Id.ToString();
                             if (output.Accept.Kind != FilterKind.All) text += " " + output.Accept;
                             if (output.Ordered) text += " ↑";
@@ -124,7 +131,7 @@ namespace Lockstep.View
                 robots[r].SetPaint(art.RobotColor(r));
                 robots[r].SetVisor(art.VisorRunning);
                 idleYaw[r] = 90f; // facing east until it has moved
-                robots[r].Pose(Cell(level.RobotStarts[r]), idleYaw[r], 0f, true, 0f);
+                robots[r].Pose(Cell(level.RobotStarts[r]), idleYaw[r], 0f, 0f, false, true, 0f);
             }
 
             failMarker = Spawn(art.FailMarker, Vector3.zero, "Failure");
@@ -247,6 +254,17 @@ namespace Lockstep.View
             }
             kit.Transform = Matrix4x4.identity;
 
+            // Crane rail: an I-beam in front of the rack, hung from it on brackets.
+            float zc = z1 + 0.7f, railY = rackTop + 0.55f;
+            kit.Box(2, new Vector3((rx0 + rx1) / 2f, railY + 0.05f, zc), new Vector3(rx1 - rx0, 0.04f, 0.16f));
+            kit.Box(2, new Vector3((rx0 + rx1) / 2f, railY + 0.13f, zc), new Vector3(rx1 - rx0, 0.12f, 0.04f));
+            kit.Box(2, new Vector3((rx0 + rx1) / 2f, railY + 0.21f, zc), new Vector3(rx1 - rx0, 0.04f, 0.16f));
+            foreach (float x in new[] { rx0 + 0.1f, (rx0 + rx1) / 2f, rx1 - 0.1f })
+            {
+                kit.Box(2, new Vector3(x, (rackTop + railY + 0.23f) / 2f, zr), new Vector3(0.08f, railY + 0.23f - rackTop, 0.08f));
+                kit.Box(2, new Vector3(x, railY + 0.27f, (zr + zc) / 2f), new Vector3(0.08f, 0.08f, zr - zc + 0.1f));
+            }
+
             envMesh = kit.Build("Factory");
             var env = new GameObject("Factory Dressing");
             env.transform.SetParent(transform, false);
@@ -266,6 +284,24 @@ namespace Lockstep.View
             }
             Prop(art.Bollard, x0 - 0.35f, z0 - 0.35f, 0f);
             Prop(art.Bollard, x1 + 0.35f, z0 - 0.35f, 0f);
+
+            if (art.Crane != null)
+            {
+                Crane crane = Instantiate(art.Crane, transform);
+                crane.name = "Crane";
+                crane.transform.localPosition = new Vector3(0f, railY, zc);
+                // Lower the load to just above the floor at each end of the run, clear of the board.
+                crane.From = x0 - 0.5f;
+                crane.To = x1 + 0.5f;
+                crane.HookRest = 0.55f;
+                crane.Drop = railY - 0.18f - crane.HookRest - (floorY + 0.7f);
+            }
+            if (art.Fan != null)
+            {
+                // On the front of each column, facing the board.
+                foreach (float x in new[] { x0 - 1.15f, x1 + 1.15f })
+                    Spawn(art.Fan, new Vector3(x, floorY + 1.25f, z1 + 0.95f - 0.25f), "Extractor Fan");
+            }
         }
 
         /// <summary>
@@ -312,6 +348,9 @@ namespace Lockstep.View
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
             crates.Clear();
             cratePlaces.Clear();
+            sinking.Clear();
+            conveyors = new Conveyor[0];
+            bays = new DeliveryBay[0];
             labels.Clear();
             staticLabels.Clear();
             robots = new RobotView[0];
@@ -380,15 +419,19 @@ namespace Lockstep.View
             {
                 RobotView robot = robots[r];
                 Vec2 pos = pb.RobotPosition(r);
-                float moving = 0f, yaw = idleYaw[r];
+                float moving = 0f, lift = 0f, yaw = idleYaw[r];
+                bool waiting = false;
                 if (hasRun)
                 {
                     int frame = pb.Frame;
-                    Int2 a = pb.FrameState(frame).Robots[r].Pos, b = pb.FrameState(frame + 1).Robots[r].Pos;
-                    if (a != b) moving = pb.Fraction;
+                    RobotState before = pb.FrameState(frame).Robots[r], after = pb.FrameState(frame + 1).Robots[r];
+                    if (before.Pos != after.Pos) moving = pb.Fraction;
+                    // A GRAB or DROP this tick: the loading ramp goes down and up.
+                    if (before.Held != after.Held) lift = pb.Fraction;
                     yaw = yawDuring[r][Mathf.Clamp(frame, 0, yawDuring[r].Length - 1)];
+                    waiting = failure == null && !shown.Robots[r].Halted && shown.Robots[r].Blocked != BlockReason.None;
                 }
-                robot.Pose(Cell(pos), yaw, moving, snap, deltaTime);
+                robot.Pose(Cell(pos), yaw, moving, lift, waiting, snap, deltaTime);
 
                 Color paint = art.RobotColor(r);
                 Color visor = art.VisorRunning;
@@ -410,6 +453,7 @@ namespace Lockstep.View
             for (int i = 0; i < level.Inputs.Length; i++)
             {
                 int waiting = pb.WaitingAt(i);
+                if (conveyors[i] != null) conveyors[i].SetReady(waiting > 0);
                 if (waiting > 1)
                     labels.Add(new WorldLabel { Key = "count" + i, World = Cell(level.Inputs[i].Pos) + new Vector3(0.36f, 0.05f, 0.34f), Text = "+" + (waiting - 1), Kind = "count", Color = Color.white });
             }
@@ -433,6 +477,7 @@ namespace Lockstep.View
             {
                 seen.Add(c.Id);
                 bool place = snap;
+                if (sinking.Remove(c.Id)) place = true; // scrubbed back to before its delivery
                 if (!crates.TryGetValue(c.Id, out GameObject crate))
                 {
                     crate = Spawn(art.Crate, Cell(c.Pos), "Crate " + (c.Id + 1));
@@ -441,7 +486,13 @@ namespace Lockstep.View
                     crate.GetComponentInChildren<Renderer>().SetPropertyBlock(block, 0);
                     crates[c.Id] = crate;
                     cratePlaces[c.Id] = c.Place;
-                    place = true; // a new crate appears in place, it doesn't fly in
+                    place = true; // a new crate appears in place, it doesn't fly in...
+                    if (c.Place == CratePlace.Input && !snap)
+                    {
+                        // ...except at an input, where the belt brings it out from under the gantry.
+                        crate.transform.position = Cell(c.Pos, 0.05f) + new Vector3(0f, 0f, 0.42f);
+                        place = false;
+                    }
                 }
 
                 Vector3 target;
@@ -453,7 +504,7 @@ namespace Lockstep.View
                 bool riding = c.Place == CratePlace.Carried && cratePlaces[c.Id] == CratePlace.Carried;
                 Vector3 now = crate.transform.position;
                 crate.transform.position = place || riding ? target : Vector3.Lerp(now, target, follow);
-                Quaternion turn = c.Place == CratePlace.Carried ? robots[c.Carrier].transform.rotation : Quaternion.identity;
+                Quaternion turn = c.Place == CratePlace.Carried && c.Carrier >= 0 ? robots[c.Carrier].CarryRotation : Quaternion.identity;
                 crate.transform.rotation = place || riding ? turn : Quaternion.Slerp(crate.transform.rotation, turn, follow);
                 cratePlaces[c.Id] = c.Place;
                 if (!crate.activeSelf) crate.SetActive(true);
@@ -461,7 +512,42 @@ namespace Lockstep.View
                 labels.Add(new WorldLabel { Key = "crate" + c.Id, World = crate.transform.position + Vector3.up * 0.33f, Text = c.Value.ToString(), Kind = "crate", Color = art.CrateColor(c.Value) });
             }
             foreach (var kv in crates)
-                if (!seen.Contains(kv.Key) && kv.Value.activeSelf) kv.Value.SetActive(false);
+            {
+                if (seen.Contains(kv.Key) || !kv.Value.activeSelf) continue;
+                // A crate that vanished while being carried over an output was delivered: it rides
+                // the bay's lift down into the floor. Anything else (scrubbing, a reset) just goes.
+                if (!snap && !sinking.ContainsKey(kv.Key) && cratePlaces.TryGetValue(kv.Key, out CratePlace was) && was == CratePlace.Carried)
+                {
+                    Vector3 at = kv.Value.transform.position;
+                    int output = level.OutputIndexAt(new Int2(Mathf.RoundToInt(at.x), Mathf.RoundToInt(-at.z)));
+                    if (output >= 0 && bays[output] != null)
+                    {
+                        bays[output].Deliver();
+                        sinking[kv.Key] = bays[output];
+                        continue;
+                    }
+                }
+                // A crate already sinking finishes, even if playback stops (the last delivery of a
+                // run ends it); scrubbing back to before the delivery shows it again (above).
+                if (!sinking.ContainsKey(kv.Key)) kv.Value.SetActive(false);
+            }
+
+            foreach (var kv in sinking)
+            {
+                if (!crates.TryGetValue(kv.Key, out GameObject crate) || !crate.activeSelf) continue;
+                DeliveryBay bay = kv.Value;
+                Vector3 pad = bay.transform.position;
+                Vector3 now = crate.transform.position;
+                // Settle onto the lift, ride it down, then sink out of sight below it.
+                float y = pad.y - bay.Drop - Mathf.Max(0f, bay.Progress - 0.45f) * 1.2f;
+                crate.transform.position = new Vector3(Mathf.Lerp(now.x, pad.x, follow), Mathf.Lerp(now.y, y, follow * 2f), Mathf.Lerp(now.z, pad.z, follow));
+                crate.transform.rotation = Quaternion.Slerp(crate.transform.rotation, Quaternion.identity, follow);
+                if (bay.Progress >= 1f) crate.SetActive(false);
+            }
+            var done = new List<int>();
+            foreach (var kv in sinking)
+                if (!crates.TryGetValue(kv.Key, out GameObject crate) || !crate.activeSelf) done.Add(kv.Key);
+            foreach (int id in done) sinking.Remove(id);
         }
     }
 }

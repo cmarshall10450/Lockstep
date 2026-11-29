@@ -47,7 +47,7 @@ namespace Lockstep.View.Editor
         {
             public readonly Material Paint, Dark, Metal, Visor, CrateBody, CrateFrame, Floor, Wall, WallCap,
                 InputBase, OutputBase, GlowGreen, GlowBlue, GlowRed, Plinth,
-                Hazard, Ground, Walkway, Steel, Pipe, PipeCopper, BarrelRed, BarrelBlue, Wood, Cardboard, Belt;
+                Hazard, Ground, Walkway, Steel, Pipe, PipeCopper, BarrelRed, BarrelBlue, Wood, Cardboard, Belt, Tread, GlowAmber;
 
             public Materials()
             {
@@ -95,6 +95,9 @@ namespace Lockstep.View.Editor
                 Wood = Lit("Wood", new Color(0.66f, 0.5f, 0.32f), 0.2f, 0f, null, wood, T(1.2f), Vector2.zero);
                 Cardboard = Lit("Cardboard", new Color(1f, 0.92f, 0.82f), 0.15f, 0f, null, cardboard, T(2.5f), Vector2.zero);
                 Belt = Lit("Belt", new Color(0.55f, 0.55f, 0.58f), 0.15f, 0f, null, rubber, T(2f), Vector2.zero, 0.7f);
+                // Track treads: ridges every ~3.5 cm along the loop, one texture width across.
+                Tread = Lit("Tread", new Color(0.62f, 0.62f, 0.66f), 0.18f, 0f, null, rubber, new Vector2(1f, 3.6f), Vector2.zero, 0.9f);
+                GlowAmber = Lit("GlowAmber", new Color(0.4f, 0.2f, 0.02f), 0.6f, 0f, new Color(3.2f, 1.6f, 0.15f));
             }
 
             static Material Lit(string name, Color color, float smoothness, float metallic, Color? emission = null,
@@ -168,21 +171,127 @@ namespace Lockstep.View.Editor
             return existing;
         }
 
-        /// <summary>Tracks and chassis: submeshes dark, metal.</summary>
+        // ---- robot: model units, scaled 1.2 by the prefab; +Z is forward ----
+
+        const float TrackX = 0.235f, TrackWidth = 0.13f, WheelRadius = 0.05f, WheelY = 0.068f;
+        static readonly float[] WheelZ = { -0.2f, -0.067f, 0.067f, 0.2f };
+        const float BedHingeY = 0.197f, BedHingeZ = 0.12f;
+
+        /// <summary>The track's side profile as (y, z) points round the loop, rounded at both ends.</summary>
+        static Vector2[] TrackProfile(float inset)
+        {
+            var points = new[]
+            {
+                new Vector2(0.005f, -0.2f), new Vector2(0.005f, 0.2f), new Vector2(0.03f, 0.265f), new Vector2(0.085f, 0.29f),
+                new Vector2(0.14f, 0.265f), new Vector2(0.165f, 0.22f), new Vector2(0.165f, -0.22f), new Vector2(0.14f, -0.265f),
+                new Vector2(0.085f, -0.29f), new Vector2(0.03f, -0.265f),
+            };
+            var centre = new Vector2(0.085f, 0f);
+            for (int i = 0; i < points.Length; i++) points[i] = centre + (points[i] - centre) * (1f - inset);
+            return points;
+        }
+
+        /// <summary>Chassis and the plates either side of each track: submeshes dark, metal.</summary>
         static Mesh RobotBase()
         {
             var k = new MeshKit(2) { AutoBevel = 0.02f };
+            Vector2[] plate = TrackProfile(0.06f);
             for (int side = -1; side <= 1; side += 2)
             {
-                // Tracks: well rounded, so they read as belts rather than bricks.
-                k.Rounded(0, new Vector3(side * 0.235f, 0.085f, 0f), new Vector3(0.13f, 0.16f, 0.58f), 0.05f);
-                // Sprockets at the ends of each track.
-                k.Box(1, new Vector3(side * 0.305f, 0.085f, 0.21f), new Vector3(0.02f, 0.08f, 0.08f));
-                k.Box(1, new Vector3(side * 0.305f, 0.085f, -0.21f), new Vector3(0.02f, 0.08f, 0.08f));
+                foreach (float face in new[] { -1f, 1f })
+                {
+                    float x = side * TrackX + face * (TrackWidth / 2f - 0.004f);
+                    var ring = new Vector3[plate.Length];
+                    for (int i = 0; i < plate.Length; i++) ring[i] = new Vector3(x, plate[i].x, plate[i].y);
+                    k.Polygon(0, new Vector3(side * TrackX, 0.085f, 0f), ring);
+                }
+                // Axle beam through the wheels.
+                k.Box(1, new Vector3(side * TrackX, WheelY, 0f), new Vector3(TrackWidth - 0.02f, 0.03f, 0.46f));
             }
             k.Box(1, new Vector3(0f, 0.15f, 0f), new Vector3(0.34f, 0.09f, 0.54f));
             return k.Build("Robot_Base");
         }
+
+        /// <summary>One track's rubber tread, a band round the track profile (centred on x = 0).</summary>
+        static Mesh RobotTread()
+        {
+            var k = new MeshKit(1);
+            k.Band(0, 0f, TrackWidth, TrackProfile(0f));
+            return k.Build("Robot_Tread");
+        }
+
+        /// <summary>A road wheel turning about X: submeshes metal (hub), dark (tyre and spokes).</summary>
+        static Mesh RobotWheel()
+        {
+            var k = new MeshKit(2);
+            k.Transform = Matrix4x4.TRS(new Vector3(-0.012f, 0f, 0f), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
+            k.Cylinder(1, Vector3.zero, WheelRadius, 0.024f, 12);
+            k.Cylinder(0, new Vector3(0f, 0.024f, 0f), WheelRadius * 0.72f, 0.006f, 12);
+            k.Cylinder(0, new Vector3(0f, 0.03f, 0f), WheelRadius * 0.25f, 0.01f, 8);
+            k.Transform = Matrix4x4.identity;
+            // Spokes, so the turning reads.
+            for (int i = 0; i < 3; i++)
+            {
+                k.Transform = Matrix4x4.TRS(new Vector3(0.019f, 0f, 0f), Quaternion.Euler(i * 60f, 0f, 0f), Vector3.one);
+                k.Box(1, Vector3.zero, new Vector3(0.006f, WheelRadius * 1.3f, 0.012f));
+            }
+            k.Transform = Matrix4x4.identity;
+            return k.Build("Robot_Wheel");
+        }
+
+        /// <summary>Cargo bed with its origin on the front hinge: submeshes paint, dark, metal, visor.</summary>
+        static Mesh RobotBed()
+        {
+            var k = new MeshKit(4) { AutoBevel = 0.018f };
+            k.Transform = Matrix4x4.Translate(new Vector3(0f, -BedHingeY, -BedHingeZ));
+            k.Box(0, new Vector3(0f, 0.22f, -0.1f), new Vector3(0.5f, 0.05f, 0.44f));
+            k.Box(0, new Vector3(-0.235f, 0.285f, -0.1f), new Vector3(0.04f, 0.08f, 0.44f));
+            k.Box(0, new Vector3(0.235f, 0.285f, -0.1f), new Vector3(0.04f, 0.08f, 0.44f));
+            k.Box(0, new Vector3(0f, 0.285f, -0.3f), new Vector3(0.5f, 0.08f, 0.04f));
+            k.Box(1, new Vector3(0f, 0.248f, -0.1f), new Vector3(0.42f, 0.006f, 0.36f));
+            // Hinge barrel and the brackets the rams push on.
+            k.Transform = Matrix4x4.TRS(new Vector3(-0.2f, 0.205f, BedHingeZ - 0.01f) + new Vector3(0f, -BedHingeY, -BedHingeZ), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
+            k.Cylinder(2, Vector3.zero, 0.018f, 0.4f, 8);
+            k.Transform = Matrix4x4.Translate(new Vector3(0f, -BedHingeY, -BedHingeZ));
+            for (int side = -1; side <= 1; side += 2)
+                k.Box(2, new Vector3(side * 0.265f, 0.27f, -0.24f), new Vector3(0.025f, 0.05f, 0.05f));
+            k.Transform = Matrix4x4.identity;
+            return k.Build("Robot_Bed");
+        }
+
+        /// <summary>Where each ram meets its bed bracket, in the bed's space.</summary>
+        static Vector3 RamAnchor(int side) => new Vector3(side * 0.28f, 0.27f - BedHingeY, -0.24f - BedHingeZ);
+
+        /// <summary>Hydraulic ram of unit height along +Y (stretched to fit): submeshes metal, dark.</summary>
+        static Mesh RobotRam()
+        {
+            var k = new MeshKit(2);
+            k.Cylinder(1, Vector3.zero, 0.016f, 0.55f, 8);
+            k.Cylinder(0, new Vector3(0f, 0.55f, 0f), 0.009f, 0.45f, 8);
+            return k.Build("Robot_Ram");
+        }
+
+        /// <summary>Antenna with its origin at its foot: submeshes metal, visor.</summary>
+        static Mesh RobotAntenna()
+        {
+            var k = new MeshKit(2);
+            k.Cylinder(0, Vector3.zero, 0.012f, 0.15f, 6);
+            k.Box(1, new Vector3(0f, 0.165f, 0f), new Vector3(0.035f, 0.035f, 0.035f));
+            return k.Build("Robot_Antenna");
+        }
+
+        /// <summary>The beacon's spinning lamp: a bulb with two reflector flaps. One submesh (amber glow).</summary>
+        static Mesh BeaconLamp()
+        {
+            var k = new MeshKit(1);
+            k.Cylinder(0, Vector3.zero, 0.014f, 0.045f, 8);
+            k.Box(0, new Vector3(0.024f, 0.024f, 0f), new Vector3(0.006f, 0.04f, 0.03f));
+            k.Box(0, new Vector3(-0.024f, 0.024f, 0f), new Vector3(0.006f, 0.04f, 0.03f));
+            return k.Build("Robot_BeaconLamp");
+        }
+
+        static readonly Vector3 BeaconAt = new Vector3(-0.09f, 0.52f, 0.16f);
+        static readonly Vector3 AntennaAt = new Vector3(0.11f, 0.53f, 0.14f);
 
         /// <summary>Painted fenders over the tracks, so the robot's colour shows around a carried crate.</summary>
         static void Fenders(MeshKit k)
@@ -194,17 +303,14 @@ namespace Lockstep.View.Editor
             }
         }
 
-        /// <summary>Cab, cargo bed and antenna: submeshes paint, dark, metal, visor (see RobotView slots).</summary>
+        /// <summary>Cab, fenders and beacon housing: submeshes paint, dark, metal, visor (see RobotView slots).</summary>
         static Mesh RobotUpper()
         {
             var k = new MeshKit(4) { AutoBevel = 0.018f };
             Fenders(k);
-            // Cargo bed at the back, where a carried crate sits.
-            k.Box(0, new Vector3(0f, 0.22f, -0.1f), new Vector3(0.5f, 0.05f, 0.44f));
-            k.Box(0, new Vector3(-0.235f, 0.285f, -0.1f), new Vector3(0.04f, 0.08f, 0.44f));
-            k.Box(0, new Vector3(0.235f, 0.285f, -0.1f), new Vector3(0.04f, 0.08f, 0.44f));
-            k.Box(0, new Vector3(0f, 0.285f, -0.3f), new Vector3(0.5f, 0.08f, 0.04f));
-            k.Box(1, new Vector3(0f, 0.248f, -0.1f), new Vector3(0.42f, 0.006f, 0.36f));
+            // Ram mounts on the fenders, in front of the bed.
+            for (int side = -1; side <= 1; side += 2)
+                k.Box(2, new Vector3(side * 0.28f, 0.205f, 0.07f), new Vector3(0.03f, 0.03f, 0.05f));
 
             // Cab at the front with a glowing visor.
             k.Rounded(0, new Vector3(0f, 0.345f, 0.185f), new Vector3(0.42f, 0.3f, 0.21f), 0.045f);
@@ -222,9 +328,15 @@ namespace Lockstep.View.Editor
             k.Box(3, new Vector3(0.15f, 0.255f, 0.303f), new Vector3(0.06f, 0.035f, 0.02f));
             k.Box(2, new Vector3(0f, 0.205f, 0.31f), new Vector3(0.48f, 0.04f, 0.04f));
 
-            // Antenna with a glowing tip.
-            k.Cylinder(2, new Vector3(0.11f, 0.53f, 0.14f), 0.012f, 0.15f, 6);
-            k.Box(3, new Vector3(0.11f, 0.695f, 0.14f), new Vector3(0.035f, 0.035f, 0.035f));
+            // Antenna mount, and the beacon's base and cap on four posts (the lamp spins between).
+            k.Cylinder(1, AntennaAt - new Vector3(0f, 0.012f, 0f), 0.022f, 0.016f, 8);
+            k.Cylinder(1, BeaconAt - new Vector3(0f, 0.01f, 0f), 0.04f, 0.022f, 10);
+            for (int i = 0; i < 4; i++)
+            {
+                float a = (i + 0.5f) * Mathf.PI / 2f;
+                k.Box(2, BeaconAt + new Vector3(Mathf.Cos(a) * 0.032f, 0.035f, Mathf.Sin(a) * 0.032f), new Vector3(0.006f, 0.05f, 0.006f));
+            }
+            k.Cylinder(1, BeaconAt + new Vector3(0f, 0.058f, 0f), 0.038f, 0.012f, 10);
             return k.Build("Robot_Upper");
         }
 
@@ -260,16 +372,10 @@ namespace Lockstep.View.Editor
         /// </summary>
         static Mesh InputPad()
         {
-            var k = new MeshKit(4) { AutoBevel = 0.015f };
+            var k = new MeshKit(3) { AutoBevel = 0.015f };
             k.Rounded(0, new Vector3(0f, -0.06f, 0f), new Vector3(0.97f, 0.12f, 0.97f), 0.035f);
-            k.Box(3, new Vector3(0f, 0.032f, 0f), new Vector3(0.6f, 0.036f, 0.9f));
-            for (int i = -1; i <= 1; i++) k.Box(1, new Vector3(0f, 0.053f, i * 0.3f), new Vector3(0.58f, 0.008f, 0.025f));
-            foreach (float z in new[] { -0.45f, 0.45f })
-            {
-                k.Transform = Matrix4x4.TRS(new Vector3(-0.31f, 0.034f, z), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
-                k.Cylinder(1, Vector3.zero, 0.036f, 0.62f, 10);
-                k.Transform = Matrix4x4.identity;
-            }
+            // The belt and rollers are separate moving parts (ConveyorBelt, ConveyorRoller).
+            k.Box(1, new Vector3(0f, 0.004f, 0f), new Vector3(0.6f, 0.008f, 0.94f));
             for (int side = -1; side <= 1; side += 2)
                 k.Box(1, new Vector3(side * 0.34f, 0.06f, 0f), new Vector3(0.04f, 0.1f, 0.94f));
             for (int side = -1; side <= 1; side += 2)
@@ -279,6 +385,42 @@ namespace Lockstep.View.Editor
             return k.Build("InputPad");
         }
 
+        const float RollerRadius = 0.034f;
+        static readonly float[] RollerZ = { -0.45f, 0.45f };
+
+        /// <summary>The input conveyor's belt: a band round the two end rollers. One submesh.</summary>
+        static Mesh ConveyorBelt()
+        {
+            var k = new MeshKit(1);
+            const float y = 0.034f, r = RollerRadius + 0.004f;
+            var profile = new System.Collections.Generic.List<Vector2>();
+            // Round the far roller, then back round the near one: (y, z) points.
+            for (int i = 0; i <= 6; i++)
+            {
+                float a = -Mathf.PI / 2f + i * Mathf.PI / 6f;
+                profile.Add(new Vector2(y + Mathf.Sin(a) * r, RollerZ[1] + Mathf.Cos(a) * r));
+            }
+            for (int i = 0; i <= 6; i++)
+            {
+                float a = Mathf.PI / 2f + i * Mathf.PI / 6f;
+                profile.Add(new Vector2(y + Mathf.Sin(a) * r, RollerZ[0] + Mathf.Cos(a) * r));
+            }
+            k.Band(0, 0f, 0.6f, profile);
+            return k.Build("Conveyor_Belt");
+        }
+
+        /// <summary>A conveyor roller turning about X: submeshes metal, dark (a stripe, so it reads as turning).</summary>
+        static Mesh ConveyorRoller()
+        {
+            var k = new MeshKit(2);
+            k.Transform = Matrix4x4.TRS(new Vector3(-0.32f, 0f, 0f), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
+            k.Cylinder(0, Vector3.zero, RollerRadius, 0.64f, 10);
+            k.Transform = Matrix4x4.identity;
+            foreach (float x in new[] { -0.32f, 0.32f })
+                k.Box(1, new Vector3(x, 0f, 0f), new Vector3(0.006f, RollerRadius * 1.6f, 0.01f));
+            return k.Build("Conveyor_Roller");
+        }
+
         /// <summary>
         /// Output: a delivery bay with a hazard-striped border, a glowing blue ring and four bollards.
         /// Submeshes base, metal, glow, hazard.
@@ -286,13 +428,22 @@ namespace Lockstep.View.Editor
         static Mesh OutputPad()
         {
             var k = new MeshKit(4) { AutoBevel = 0.015f };
-            k.Rounded(0, new Vector3(0f, -0.06f, 0f), new Vector3(0.97f, 0.12f, 0.97f), 0.035f);
+            // A slab with a square shaft in the middle for the lift (DeliveryBay).
+            const float hole = LiftHalf + 0.01f, edge = 0.485f, band = edge - hole;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                k.Box(0, new Vector3(0f, -0.06f, side * (hole + band / 2f)), new Vector3(2f * edge, 0.12f, band));
+                k.Box(0, new Vector3(side * (hole + band / 2f), -0.06f, 0f), new Vector3(band, 0.12f, 2f * hole));
+                // Dark shaft walls.
+                k.Box(1, new Vector3(0f, -0.06f, side * (hole - 0.003f)), new Vector3(2f * hole, 0.12f, 0.006f));
+                k.Box(1, new Vector3(side * (hole - 0.003f), -0.06f, 0f), new Vector3(0.006f, 0.12f, 2f * hole));
+            }
             for (int side = -1; side <= 1; side += 2)
             {
                 k.Box(3, new Vector3(0f, 0.004f, side * 0.43f), new Vector3(0.92f, 0.008f, 0.08f));
                 k.Box(3, new Vector3(side * 0.43f, 0.004f, 0f), new Vector3(0.08f, 0.008f, 0.78f));
             }
-            const float r = 0.3f, w = 0.04f;
+            const float r = 0.33f, w = 0.04f;
             for (int side = -1; side <= 1; side += 2)
             {
                 k.Box(2, new Vector3(0f, 0.008f, side * r), new Vector3(2 * r + w, 0.016f, w));
@@ -305,6 +456,108 @@ namespace Lockstep.View.Editor
                 k.Cylinder(2, new Vector3(sx * 0.43f, 0.16f, sz * 0.43f), 0.035f, 0.025f, 8);
             }
             return k.Build("OutputPad");
+        }
+
+        const float LiftHalf = 0.28f;
+
+        /// <summary>The delivery bay's lift platform, top at y = 0: submeshes metal, hazard.</summary>
+        static Mesh DeliveryLift()
+        {
+            var k = new MeshKit(2) { AutoBevel = 0.01f };
+            k.Box(0, new Vector3(0f, -0.02f, 0f), new Vector3(2f * LiftHalf, 0.04f, 2f * LiftHalf));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                k.Box(1, new Vector3(0f, 0.001f, side * (LiftHalf - 0.025f)), new Vector3(2f * LiftHalf - 0.02f, 0.004f, 0.03f));
+                k.Box(1, new Vector3(side * (LiftHalf - 0.025f), 0.001f, 0f), new Vector3(0.03f, 0.004f, 2f * LiftHalf - 0.08f));
+            }
+            // Scissor arms under the platform, seen as it goes down.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                k.Transform = Matrix4x4.TRS(new Vector3(side * 0.2f, -0.09f, 0f), Quaternion.Euler(side * 25f, 0f, 0f), Vector3.one);
+                k.Box(0, Vector3.zero, new Vector3(0.02f, 0.02f, 0.5f));
+            }
+            k.Transform = Matrix4x4.identity;
+            return k.Build("Delivery_Lift");
+        }
+
+        // ---- overhead crane and extractor fan ----
+
+        /// <summary>Crane trolley, origin under the rail: submeshes hazard paint, metal, dark.</summary>
+        static Mesh CraneTrolley()
+        {
+            var k = new MeshKit(3) { AutoBevel = 0.012f };
+            k.Box(0, new Vector3(0f, -0.08f, 0f), new Vector3(0.34f, 0.12f, 0.3f));
+            k.Box(2, new Vector3(0f, -0.16f, 0f), new Vector3(0.14f, 0.05f, 0.14f));
+            for (int sx = -1; sx <= 1; sx += 2)
+            for (int sz = -1; sz <= 1; sz += 2)
+            {
+                k.Transform = Matrix4x4.TRS(new Vector3(sx * 0.11f, 0.03f, sz * 0.09f - 0.01f), Quaternion.Euler(90f, 0f, 0f), Vector3.one);
+                k.Cylinder(1, Vector3.zero, 0.035f, 0.02f, 10);
+            }
+            k.Transform = Matrix4x4.identity;
+            return k.Build("Crane_Trolley");
+        }
+
+        /// <summary>Unit-length cable hanging down from the origin. One submesh.</summary>
+        static Mesh CraneCable()
+        {
+            var k = new MeshKit(1);
+            k.Cylinder(0, new Vector3(0f, -1f, 0f), 0.008f, 1f, 6);
+            return k.Build("Crane_Cable");
+        }
+
+        /// <summary>Hook block with a slung crate below it: submeshes hazard paint, metal, wood, dark.</summary>
+        static Mesh CraneHook()
+        {
+            var k = new MeshKit(4) { AutoBevel = 0.012f };
+            k.Box(0, new Vector3(0f, -0.06f, 0f), new Vector3(0.12f, 0.12f, 0.06f));
+            k.Box(1, new Vector3(0f, -0.15f, 0f), new Vector3(0.02f, 0.07f, 0.02f));
+            // Slings from the hook to the crate's corners, and the crate.
+            for (int sx = -1; sx <= 1; sx += 2)
+            for (int sz = -1; sz <= 1; sz += 2)
+            {
+                Vector3 top = new Vector3(0f, -0.18f, 0f), bottom = new Vector3(sx * 0.15f, -0.32f, sz * 0.15f);
+                k.Transform = Matrix4x4.TRS((top + bottom) / 2f, Quaternion.FromToRotation(Vector3.up, top - bottom), Vector3.one);
+                k.Box(3, Vector3.zero, new Vector3(0.008f, (top - bottom).magnitude, 0.008f));
+            }
+            k.Transform = Matrix4x4.identity;
+            k.Box(2, new Vector3(0f, -0.48f, 0f), new Vector3(0.34f, 0.32f, 0.34f));
+            return k.Build("Crane_Hook");
+        }
+
+        /// <summary>Extractor fan housing facing -Z: submeshes steel, dark.</summary>
+        static Mesh FanHousing()
+        {
+            var k = new MeshKit(2) { AutoBevel = 0.015f };
+            const float s = 0.62f, t = 0.07f, d = 0.22f;
+            k.Box(0, new Vector3(0f, s / 2f - t / 2f, 0f), new Vector3(s, t, d));
+            k.Box(0, new Vector3(0f, -s / 2f + t / 2f, 0f), new Vector3(s, t, d));
+            k.Box(0, new Vector3(s / 2f - t / 2f, 0f, 0f), new Vector3(t, s - 2f * t, d));
+            k.Box(0, new Vector3(-s / 2f + t / 2f, 0f, 0f), new Vector3(t, s - 2f * t, d));
+            k.Box(1, new Vector3(0f, 0f, d / 2f - 0.01f), new Vector3(s - 2f * t, s - 2f * t, 0.02f));
+            // Motor on a cross brace, and a guard grille in front.
+            k.Box(0, new Vector3(0f, 0f, 0.05f), new Vector3(s - 2f * t, 0.04f, 0.03f));
+            k.Transform = Matrix4x4.TRS(new Vector3(0f, 0f, 0.07f), Quaternion.Euler(-90f, 0f, 0f), Vector3.one);
+            k.Cylinder(1, Vector3.zero, 0.07f, 0.06f, 10);
+            k.Transform = Matrix4x4.identity;
+            for (int i = -2; i <= 2; i++)
+                k.Box(0, new Vector3(i * 0.09f, 0f, -d / 2f + 0.01f), new Vector3(0.01f, s - 2f * t, 0.01f));
+            return k.Build("Fan_Housing");
+        }
+
+        /// <summary>Fan blades turning about Z: submeshes metal, dark (hub).</summary>
+        static Mesh FanBlades()
+        {
+            var k = new MeshKit(2) { AutoBevel = 0.006f };
+            for (int i = 0; i < 4; i++)
+            {
+                k.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, i * 90f)) * Matrix4x4.TRS(new Vector3(0f, 0.12f, 0f), Quaternion.Euler(0f, 25f, 0f), Vector3.one);
+                k.Box(0, Vector3.zero, new Vector3(0.1f, 0.2f, 0.012f));
+            }
+            k.Transform = Matrix4x4.Rotate(Quaternion.Euler(-90f, 0f, 0f));
+            k.Cylinder(1, new Vector3(0f, -0.02f, 0f), 0.04f, 0.04f, 10);
+            k.Transform = Matrix4x4.identity;
+            return k.Build("Fan_Blades");
         }
 
         // ---- factory props (around the board, never on it) ----
@@ -414,22 +667,7 @@ namespace Lockstep.View.Editor
 
         static BoardArt BuildArt(Materials m)
         {
-            // Robot: Robot (RobotView) > Base (tracks), Upper (bobs) > Body, CarryPoint
-            var robot = new GameObject("Robot");
-            robot.transform.localScale = Vector3.one * 1.2f;
-            var view = robot.AddComponent<RobotView>();
-            Model("Base", SaveMesh(RobotBase()), m.Dark, m.Metal).transform.SetParent(robot.transform, false);
-            var upper = new GameObject("Upper");
-            upper.transform.SetParent(robot.transform, false);
-            GameObject body = Model("Body", SaveMesh(RobotUpper()), m.Paint, m.Dark, m.Metal, m.Visor);
-            body.transform.SetParent(upper.transform, false);
-            var carry = new GameObject("CarryPoint");
-            carry.transform.SetParent(upper.transform, false);
-            carry.transform.localPosition = new Vector3(0f, 0.252f, -0.1f);
-            view.Body = body.GetComponent<MeshRenderer>();
-            view.Upper = upper.transform;
-            view.CarryPoint = carry.transform;
-            GameObject robotPrefab = SavePrefab(robot, PrefabDir + "/Robot.prefab");
+            GameObject robotPrefab = BuildRobot(m);
 
             const string artPath = ArtDir + "/BoardArt.asset";
             var art = AssetDatabase.LoadAssetAtPath<BoardArt>(artPath);
@@ -446,8 +684,10 @@ namespace Lockstep.View.Editor
             art.WallTop = m.WallCap;
             if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Wall.prefab") != null) AssetDatabase.DeleteAsset(PrefabDir + "/Wall.prefab");
             if (AssetDatabase.LoadAssetAtPath<Mesh>(MeshDir + "/Wall.asset") != null) AssetDatabase.DeleteAsset(MeshDir + "/Wall.asset");
-            art.InputPad = Simple("InputPad", SaveMesh(InputPad()), m.InputBase, m.Metal, m.GlowGreen, m.Belt);
-            art.OutputPad = Simple("OutputPad", SaveMesh(OutputPad()), m.OutputBase, m.Metal, m.GlowBlue, m.Hazard);
+            art.InputPad = BuildInputPad(m);
+            art.OutputPad = BuildOutputPad(m);
+            art.Crane = BuildCrane(m).GetComponent<Crane>();
+            art.Fan = BuildFan(m);
             art.Plinth = Simple("Plinth", SaveMesh(Plinth()), m.Plinth);
             art.FailMarker = Simple("FailMarker", SaveMesh(FailMarker()), m.GlowRed);
 
@@ -463,6 +703,131 @@ namespace Lockstep.View.Editor
             art.Bollard = Simple("Bollard", SaveMesh(Bollard()), m.Walkway, m.Dark);
             EditorUtility.SetDirty(art);
             return art;
+        }
+
+        static Transform Child(string name, Transform parent, Vector3 localPosition)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            return go.transform;
+        }
+
+        static Transform Part(string name, Transform parent, Vector3 localPosition, Mesh mesh, params Material[] materials)
+        {
+            GameObject go = Model(name, mesh, materials);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            return go.transform;
+        }
+
+        /// <summary>
+        /// Robot (RobotView) > Base, tread and wheels either side, Upper (bobs) > Body, Bed (hinged)
+        /// > CarryPoint, two rams, antenna, beacon lamp.
+        /// </summary>
+        static GameObject BuildRobot(Materials m)
+        {
+            var robot = new GameObject("Robot");
+            robot.transform.localScale = Vector3.one * 1.2f;
+            var view = robot.AddComponent<RobotView>();
+            Transform root = robot.transform;
+            Part("Base", root, Vector3.zero, SaveMesh(RobotBase()), m.Dark, m.Metal);
+
+            Mesh tread = SaveMesh(RobotTread());
+            Mesh wheel = SaveMesh(RobotWheel());
+            view.TreadLeft = Part("Tread L", root, new Vector3(-TrackX, 0f, 0f), tread, m.Tread).GetComponent<Renderer>();
+            view.TreadRight = Part("Tread R", root, new Vector3(TrackX, 0f, 0f), tread, m.Tread).GetComponent<Renderer>();
+            view.WheelsLeft = new Transform[WheelZ.Length];
+            view.WheelsRight = new Transform[WheelZ.Length];
+            float wheelX = TrackX + TrackWidth / 2f + 0.012f;
+            for (int i = 0; i < WheelZ.Length; i++)
+            {
+                // The wheel mesh's hub faces +X; the left ones are mirrored to face outwards.
+                view.WheelsLeft[i] = Part("Wheel L" + i, root, new Vector3(-wheelX, WheelY, WheelZ[i]), wheel, m.Metal, m.Dark);
+                view.WheelsLeft[i].localScale = new Vector3(-1f, 1f, 1f);
+                view.WheelsRight[i] = Part("Wheel R" + i, root, new Vector3(wheelX, WheelY, WheelZ[i]), wheel, m.Metal, m.Dark);
+            }
+            view.WheelRadius = WheelRadius;
+            view.TrackHalfWidth = TrackX;
+
+            Transform upper = Child("Upper", root, Vector3.zero);
+            view.Upper = upper;
+            view.Body = Part("Body", upper, Vector3.zero, SaveMesh(RobotUpper()), m.Paint, m.Dark, m.Metal, m.Visor).GetComponent<Renderer>();
+
+            Transform bed = Child("Bed", upper, new Vector3(0f, BedHingeY, BedHingeZ));
+            view.Bed = bed;
+            view.BedRenderer = Part("Bed Body", bed, Vector3.zero, SaveMesh(RobotBed()), m.Paint, m.Dark, m.Metal, m.Visor).GetComponent<Renderer>();
+            view.CarryPoint = Child("CarryPoint", bed, new Vector3(0f, 0.252f - BedHingeY, -0.1f - BedHingeZ));
+
+            Mesh ram = SaveMesh(RobotRam());
+            view.Rams = new Transform[2];
+            view.RamAnchors = new Vector3[2];
+            for (int i = 0; i < 2; i++)
+            {
+                int side = i == 0 ? -1 : 1;
+                view.Rams[i] = Part("Ram " + (i == 0 ? "L" : "R"), upper, new Vector3(side * 0.28f, 0.205f, 0.07f), ram, m.Metal, m.Dark);
+                view.RamAnchors[i] = RamAnchor(side);
+            }
+
+            view.Antenna = Part("Antenna", upper, AntennaAt, SaveMesh(RobotAntenna()), m.Metal, m.Visor);
+            view.AntennaRenderer = view.Antenna.GetComponent<Renderer>();
+            view.AntennaVisorSlot = 1;
+            view.BeaconLamp = Part("Beacon Lamp", upper, BeaconAt + new Vector3(0f, 0.012f, 0f), SaveMesh(BeaconLamp()), m.GlowAmber);
+            view.BeaconRenderer = view.BeaconLamp.GetComponent<Renderer>();
+
+            return SavePrefab(robot, PrefabDir + "/Robot.prefab");
+        }
+
+        /// <summary>InputPad (Conveyor) > belt and two rollers.</summary>
+        static GameObject BuildInputPad(Materials m)
+        {
+            GameObject pad = Model("InputPad", SaveMesh(InputPad()), m.InputBase, m.Metal, m.GlowGreen);
+            var conveyor = pad.AddComponent<Conveyor>();
+            conveyor.Belt = Part("Belt", pad.transform, Vector3.zero, SaveMesh(ConveyorBelt()), m.Belt).GetComponent<Renderer>();
+            Mesh roller = SaveMesh(ConveyorRoller());
+            conveyor.Rollers = new Transform[RollerZ.Length];
+            for (int i = 0; i < RollerZ.Length; i++)
+                conveyor.Rollers[i] = Part("Roller " + i, pad.transform, new Vector3(0f, 0.034f, RollerZ[i]), roller, m.Metal, m.Dark);
+            conveyor.RollerRadius = RollerRadius;
+            conveyor.Lamp = pad.GetComponent<Renderer>();
+            conveyor.LampSlot = 2;
+            return SavePrefab(pad, PrefabDir + "/InputPad.prefab");
+        }
+
+        /// <summary>OutputPad (DeliveryBay) > lift.</summary>
+        static GameObject BuildOutputPad(Materials m)
+        {
+            GameObject pad = Model("OutputPad", SaveMesh(OutputPad()), m.OutputBase, m.Dark, m.GlowBlue, m.Hazard);
+            var bay = pad.AddComponent<DeliveryBay>();
+            bay.Lift = Part("Lift", pad.transform, Vector3.zero, SaveMesh(DeliveryLift()), m.Metal, m.Hazard);
+            bay.Depth = 0.1f;
+            bay.Lights = pad.GetComponent<Renderer>();
+            bay.LightSlot = 2;
+            return SavePrefab(pad, PrefabDir + "/OutputPad.prefab");
+        }
+
+        /// <summary>Crane (origin under the rail) > Trolley > Hoist > Cable, Hook. BoardView sets its run.</summary>
+        static GameObject BuildCrane(Materials m)
+        {
+            var crane = new GameObject("Crane");
+            var c = crane.AddComponent<Crane>();
+            c.Trolley = Part("Trolley", crane.transform, Vector3.zero, SaveMesh(CraneTrolley()), m.Walkway, m.Metal, m.Dark);
+            // The hoist drum is under the trolley; the cable and hook hang from it.
+            Transform hoist = Child("Hoist", c.Trolley, new Vector3(0f, -0.18f, 0f));
+            c.Cable = Part("Cable", hoist, Vector3.zero, SaveMesh(CraneCable()), m.Dark);
+            c.Hook = Part("Hook", hoist, new Vector3(0f, -0.5f, 0f), SaveMesh(CraneHook()), m.Walkway, m.Metal, m.Wood, m.Dark);
+            return SavePrefab(crane, PrefabDir + "/Crane.prefab");
+        }
+
+        /// <summary>Extractor fan (housing) > spinning blades.</summary>
+        static GameObject BuildFan(Materials m)
+        {
+            GameObject fan = Model("Fan", SaveMesh(FanHousing()), m.Steel, m.Dark);
+            Transform blades = Part("Blades", fan.transform, Vector3.zero, SaveMesh(FanBlades()), m.Metal, m.Dark);
+            var spin = blades.gameObject.AddComponent<Spinner>();
+            spin.Axis = Vector3.forward;
+            spin.DegreesPerSecond = 420f;
+            return SavePrefab(fan, PrefabDir + "/Fan.prefab");
         }
 
         static PanelSettings BuildPanelSettings()

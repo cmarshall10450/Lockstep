@@ -164,6 +164,42 @@ namespace Lockstep.View
             else Quad(sub, a, b, c, d);
         }
 
+        /// <summary>A flat convex polygon, fanned from its centre, facing away from <paramref name="inside"/>.</summary>
+        public void Polygon(int sub, Vector3 inside, IList<Vector3> ring)
+        {
+            Vector3 centre = Vector3.zero;
+            foreach (Vector3 p in ring) centre += p;
+            centre /= ring.Count;
+            for (int i = 0; i < ring.Count; i++)
+                OutwardTri(sub, inside, centre, ring[i], ring[(i + 1) % ring.Count]);
+        }
+
+        /// <summary>
+        /// A band of <paramref name="width"/> along X wrapped round a closed profile in the YZ plane,
+        /// like a track or a belt. U runs across the band (0..1) and V along it in model units, so a
+        /// scrolling V offset moves the texture round the loop.
+        /// </summary>
+        public void Band(int sub, float x, float width, IList<Vector2> profile)
+        {
+            Vector2 mid = Vector2.zero;
+            foreach (Vector2 p in profile) mid += p;
+            mid /= profile.Count;
+            float v = 0f, x0 = x - width / 2f, x1 = x + width / 2f;
+            for (int i = 0; i < profile.Count; i++)
+            {
+                Vector2 p = profile[i], q = profile[(i + 1) % profile.Count];
+                float v1 = v + Vector2.Distance(p, q);
+                Vector3 a = new Vector3(x0, p.x, p.y), b = new Vector3(x1, p.x, p.y);
+                Vector3 c = new Vector3(x1, q.x, q.y), d = new Vector3(x0, q.x, q.y);
+                Vector3 outward = new Vector3(0f, (p.x + q.x) / 2f - mid.x, (p.y + q.y) / 2f - mid.y);
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), outward) >= 0f)
+                    QuadUV(sub, a, b, c, d, new Vector2(0f, v), new Vector2(1f, v), new Vector2(1f, v1), new Vector2(0f, v1));
+                else
+                    QuadUV(sub, a, d, c, b, new Vector2(0f, v), new Vector2(0f, v1), new Vector2(1f, v1), new Vector2(1f, v));
+                v = v1;
+            }
+        }
+
         void OutwardTri(int sub, Vector3 inside, Vector3 a, Vector3 b, Vector3 c)
         {
             Vector3 n = Vector3.Cross(b - a, c - a);

@@ -24,6 +24,10 @@ namespace Lockstep.View
         public GameObject Pallet;
         public GameObject Bollard;
         public GameObject[] Barrels = new GameObject[0];
+        [Tooltip("Overhead crane that shuttles along the pipe rack.")]
+        public Crane Crane;
+        [Tooltip("Extractor fan mounted on the columns.")]
+        public GameObject Fan;
         [Tooltip("Hazard stripes along wall edges and round the plinth.")]
         public Material Hazard;
         [Tooltip("Painted walkway lines on the factory floor.")]

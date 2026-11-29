@@ -25,6 +25,8 @@ MonoBehaviour:
   Barrels:
   - {fileID: 4590619324237668260, guid: 9f9fb9b19d19daf4699a8637f8cf5936, type: 3}
   - {fileID: 1812886206489725339, guid: c36c3fdeb1156d94bab8c5b7b2807083, type: 3}
+  Crane: {fileID: 1016464710117659043, guid: 2c0713d32d357144881819c1527de872, type: 3}
+  Fan: {fileID: 6745333967574437624, guid: 8ebaea2cb19da0c468c3e3f9a48afc56, type: 3}
   Hazard: {fileID: 2100000, guid: 65f0b87c23769b74783890e2d5c53d19, type: 2}
   Walkway: {fileID: 2100000, guid: 5200d7063def6df4cbfbdc973fe65bcf, type: 2}
   Steel: {fileID: 2100000, guid: 2d3384f5edc65f74689cd08b5867a3d2, type: 2}
