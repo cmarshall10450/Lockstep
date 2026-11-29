@@ -1004,3 +1004,8 @@
     background-color: var(--bg);
     color: #C792EA;
 }
+/* Hidden label the editor measures line height and character width on. */
+.code-measurer {
+    position: absolute;
+    visibility: hidden;
+}

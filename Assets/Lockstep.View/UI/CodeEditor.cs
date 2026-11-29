@@ -81,7 +81,27 @@ namespace Lockstep.View
             textElement = input.Q<TextElement>();
             textElement?.AddToClassList("code-text");
             textElement?.RegisterCallback<GeometryChangedEvent>(_ => Relayout());
+
+            // Line height and character width are measured on this hidden label, never on the
+            // text field's own text element: measuring sample text there replaces the layout the
+            // field uses to place the cursor, and keys typed before the next redraw get lost.
+            measurer = new Label { pickingMode = PickingMode.Ignore };
+            measurer.AddToClassList("code-text");
+            measurer.AddToClassList("code-measurer");
+            stack.Add(measurer);
+
+            // A click in the empty space under or beside the code still puts the cursor in it.
+            content.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.target is VisualElement t && (t == input || input.Contains(t))) return;
+                input.Focus();
+                int end = input.value.Length;
+                input.SelectRange(end, end);
+            });
         }
+
+        readonly Label measurer;
+        bool measured;
 
         public string Text => input.value;
 
@@ -95,6 +115,8 @@ namespace Lockstep.View
             input.style.unityFontDefinition = def;
             coloured.style.unityFontDefinition = def;
             gutter.style.unityFontDefinition = def;
+            measurer.style.unityFontDefinition = def;
+            measured = false;
             schedule.Execute(Relayout);
         }
 
@@ -106,6 +128,8 @@ namespace Lockstep.View
             // it must get the size directly, or the caret drifts away from the coloured text.
             if (textElement != null) textElement.style.fontSize = size;
             coloured.style.fontSize = size;
+            measurer.style.fontSize = size;
+            measured = false;
             foreach (Label number in lineNumbers) number.style.fontSize = Mathf.Max(9, size - 2);
             gutterFontSize = Mathf.Max(9, size - 2);
             gutter.style.width = 26 + size;
@@ -132,11 +156,15 @@ namespace Lockstep.View
         /// <summary>Highlights the line a robot is on (1-based), or none with 0.</summary>
         public void SetRunningLine(int line, Color color)
         {
-            if (line == runningLine && lineBand.resolvedStyle.backgroundColor == color) return;
+            // Called every frame, so only touch styles when something changed.
+            if (line == runningLine && color == bandColor) return;
             runningLine = line;
+            bandColor = color;
             lineBand.style.backgroundColor = color;
             PlaceLineBand();
         }
+
+        Color bandColor;
 
         /// <summary>Puts the cursor on a diagnostic and selects the text it covers.</summary>
         public void Select(int line, int column, int length)
@@ -232,11 +260,15 @@ namespace Lockstep.View
         {
             if (textElement == null || float.IsNaN(textElement.layout.width)) return;
 
-            Vector2 size1 = textElement.MeasureTextSize("M", 0, MeasureMode.Undefined, 0, MeasureMode.Undefined);
-            Vector2 size2 = textElement.MeasureTextSize("M\nM", 0, MeasureMode.Undefined, 0, MeasureMode.Undefined);
-            Vector2 size10 = textElement.MeasureTextSize("MMMMMMMMMM", 0, MeasureMode.Undefined, 0, MeasureMode.Undefined);
-            if (size2.y - size1.y > 1f) lineHeight = size2.y - size1.y;
-            if (size10.x > 1f) charWidth = size10.x / 10f;
+            if (!measured)
+            {
+                Vector2 size1 = measurer.MeasureTextSize("M", 0, MeasureMode.Undefined, 0, MeasureMode.Undefined);
+                Vector2 size2 = measurer.MeasureTextSize("M\nM", 0, MeasureMode.Undefined, 0, MeasureMode.Undefined);
+                Vector2 size10 = measurer.MeasureTextSize("MMMMMMMMMM", 0, MeasureMode.Undefined, 0, MeasureMode.Undefined);
+                if (size2.y - size1.y > 1f) lineHeight = size2.y - size1.y;
+                if (size10.x > 1f) charWidth = size10.x / 10f;
+                measured = size2.y - size1.y > 1f;
+            }
 
             Rect content = textElement.contentRect;
             Vector2 origin = stack.WorldToLocal(textElement.LocalToWorld(content.position));

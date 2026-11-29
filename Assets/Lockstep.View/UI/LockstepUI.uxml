@@ -44,8 +44,6 @@
       </ui:VisualElement>
     </ui:VisualElement>
 
-    <ui:VisualElement name="windowsLayer" class="windows-layer" picking-mode="Ignore" />
-
     <ui:VisualElement class="bottom-bar" picking-mode="Ignore">
       <ui:VisualElement class="camera-help" picking-mode="Ignore">
         <ui:Label class="camera-help__text" picking-mode="Ignore" text="Drag to pan  ·  right-drag to rotate  ·  wheel to zoom  ·  WASD / Q E  ·  F resets" />
@@ -58,6 +56,9 @@
         <ui:VisualElement name="speedButtons" class="segmented speed-buttons" />
       </ui:VisualElement>
     </ui:VisualElement>
+
+    <!-- Floating robot editors: above the HUD so a dragged window is never under the timeline. -->
+    <ui:VisualElement name="windowsLayer" class="windows-layer" picking-mode="Ignore" />
 
     <ui:VisualElement name="results" class="results results--hidden">
       <ui:Label name="resultsTitle" class="results-title" />

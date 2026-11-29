@@ -37,6 +37,7 @@ namespace Lockstep.View
         GameObject failMarker;
         Mesh wallMesh;
         Mesh envMesh;
+        Mesh plinthMesh;
         Renderer[] failRenderers = new Renderer[0];
         MaterialPropertyBlock failBlock;
 
@@ -107,8 +108,7 @@ namespace Lockstep.View
             BuildWalls();
 
             var centre = new Vector3((level.Width - 1) / 2f, 0f, -(level.Height - 1) / 2f);
-            GameObject plinth = Spawn(art.Plinth, centre, "Plinth");
-            plinth.transform.localScale = new Vector3(level.Width + 0.5f, 1f, level.Height + 0.5f);
+            BuildPlinth(centre);
             BuildEnvironment(centre);
 
             robots = new RobotView[level.RobotCount];
@@ -155,8 +155,10 @@ namespace Lockstep.View
             }
 
             // Submeshes: side panels, top plate, hazard stripes on edges that face the working floor.
+            // Every exposed top edge is bevelled at 45°; neighbouring bevels meet in a mitre at
+            // outside corners, so there are no gaps and no knife-sharp edges.
             var kit = new MeshKit(3);
-            const float bottom = -0.12f, top = WallHeight, stripe = 0.1f, lift = 0.002f;
+            const float bottom = -0.12f, top = WallHeight, bevel = 0.06f, stripe = 0.1f, lift = 0.002f;
             for (int y = 0; y < level.Height; y++)
             {
                 for (int x = 0; x < level.Width; x++)
@@ -164,20 +166,42 @@ namespace Lockstep.View
                     if (!IsWall(x, y)) continue;
                     Vector3 c = Cell(new Int2(x, y));
                     Vector3 V(float dx, float h, float dz) => c + new Vector3(dx, h, dz);
-                    Vector3 b0 = V(-0.5f, bottom, -0.5f), b1 = V(0.5f, bottom, -0.5f), b2 = V(0.5f, bottom, 0.5f), b3 = V(-0.5f, bottom, 0.5f);
-                    Vector3 t0 = V(-0.5f, top, -0.5f), t1 = V(0.5f, top, -0.5f), t2 = V(0.5f, top, 0.5f), t3 = V(-0.5f, top, 0.5f);
-                    kit.Quad(1, t0, t3, t2, t1);
-                    if (!IsWall(x, y - 1)) kit.Quad(0, b2, t2, t3, b3); // north (+z)
-                    if (!IsWall(x, y + 1)) kit.Quad(0, b0, t0, t1, b1); // south (-z)
-                    if (!IsWall(x + 1, y)) kit.Quad(0, b1, t1, t2, b2); // east (+x)
-                    if (!IsWall(x - 1, y)) kit.Quad(0, b3, t3, t0, b0); // west (-x)
+                    Vector3 inside = V(0f, (bottom + top) / 2f, 0f);
+                    bool n = !IsWall(x, y - 1), s = !IsWall(x, y + 1), e = !IsWall(x + 1, y), w = !IsWall(x - 1, y);
 
-                    // Hazard stripes along the top edge, where the wall meets the floor robots use.
-                    float h2 = top + lift, e = 0.5f - stripe;
-                    if (IsWorkFloor(x, y - 1)) kit.Quad(2, V(-0.5f, h2, e), V(-0.5f, h2, 0.5f), V(0.5f, h2, 0.5f), V(0.5f, h2, e));
-                    if (IsWorkFloor(x, y + 1)) kit.Quad(2, V(-0.5f, h2, -0.5f), V(-0.5f, h2, -e), V(0.5f, h2, -e), V(0.5f, h2, -0.5f));
-                    if (IsWorkFloor(x + 1, y)) kit.Quad(2, V(e, h2, -0.5f), V(e, h2, 0.5f), V(0.5f, h2, 0.5f), V(0.5f, h2, -0.5f));
-                    if (IsWorkFloor(x - 1, y)) kit.Quad(2, V(-0.5f, h2, -0.5f), V(-0.5f, h2, 0.5f), V(-e, h2, 0.5f), V(-e, h2, -0.5f));
+                    // The top, inset on each exposed side to make room for the bevel.
+                    float x0 = w ? -0.5f + bevel : -0.5f, x1 = e ? 0.5f - bevel : 0.5f;
+                    float z0 = s ? -0.5f + bevel : -0.5f, z1 = n ? 0.5f - bevel : 0.5f;
+                    kit.Quad(1, V(x0, top, z0), V(x0, top, z1), V(x1, top, z1), V(x1, top, z0));
+
+                    float sideTop = top - bevel;
+                    if (n)
+                    {
+                        kit.Outward(0, inside, V(-0.5f, bottom, 0.5f), V(0.5f, bottom, 0.5f), V(0.5f, sideTop, 0.5f), V(-0.5f, sideTop, 0.5f));
+                        kit.Outward(0, inside, V(-0.5f, sideTop, 0.5f), V(0.5f, sideTop, 0.5f), V(x1, top, z1), V(x0, top, z1));
+                    }
+                    if (s)
+                    {
+                        kit.Outward(0, inside, V(-0.5f, bottom, -0.5f), V(0.5f, bottom, -0.5f), V(0.5f, sideTop, -0.5f), V(-0.5f, sideTop, -0.5f));
+                        kit.Outward(0, inside, V(-0.5f, sideTop, -0.5f), V(0.5f, sideTop, -0.5f), V(x1, top, z0), V(x0, top, z0));
+                    }
+                    if (e)
+                    {
+                        kit.Outward(0, inside, V(0.5f, bottom, -0.5f), V(0.5f, bottom, 0.5f), V(0.5f, sideTop, 0.5f), V(0.5f, sideTop, -0.5f));
+                        kit.Outward(0, inside, V(0.5f, sideTop, -0.5f), V(0.5f, sideTop, 0.5f), V(x1, top, z1), V(x1, top, z0));
+                    }
+                    if (w)
+                    {
+                        kit.Outward(0, inside, V(-0.5f, bottom, -0.5f), V(-0.5f, bottom, 0.5f), V(-0.5f, sideTop, 0.5f), V(-0.5f, sideTop, -0.5f));
+                        kit.Outward(0, inside, V(-0.5f, sideTop, -0.5f), V(-0.5f, sideTop, 0.5f), V(x0, top, z1), V(x0, top, z0));
+                    }
+
+                    // Hazard stripes on the top, just inside the bevel, where the wall meets the floor robots use.
+                    float h2 = top + lift;
+                    if (IsWorkFloor(x, y - 1)) kit.Quad(2, V(x0, h2, z1 - stripe), V(x0, h2, z1), V(x1, h2, z1), V(x1, h2, z1 - stripe));
+                    if (IsWorkFloor(x, y + 1)) kit.Quad(2, V(x0, h2, z0), V(x0, h2, z0 + stripe), V(x1, h2, z0 + stripe), V(x1, h2, z0));
+                    if (IsWorkFloor(x + 1, y)) kit.Quad(2, V(x1 - stripe, h2, z0), V(x1 - stripe, h2, z1), V(x1, h2, z1), V(x1, h2, z0));
+                    if (IsWorkFloor(x - 1, y)) kit.Quad(2, V(x0, h2, z0), V(x0, h2, z1), V(x0 + stripe, h2, z1), V(x0 + stripe, h2, z0));
                 }
             }
 
@@ -244,6 +268,21 @@ namespace Lockstep.View
             Prop(art.Bollard, x1 + 0.35f, z0 - 0.35f, 0f);
         }
 
+        /// <summary>
+        /// The concrete base the board stands on, built at the board's real size so its bevelled
+        /// edges aren't stretched (scaling a bevelled prefab would smear them). Top at y = -0.12.
+        /// </summary>
+        void BuildPlinth(Vector3 centre)
+        {
+            var kit = new MeshKit(1);
+            kit.Rounded(0, new Vector3(centre.x, -0.31f, centre.z), new Vector3(level.Width + 0.5f, 0.38f, level.Height + 0.5f), 0.06f);
+            plinthMesh = kit.Build("Plinth");
+            var plinth = new GameObject("Plinth");
+            plinth.transform.SetParent(transform, false);
+            plinth.AddComponent<MeshFilter>().sharedMesh = plinthMesh;
+            plinth.AddComponent<MeshRenderer>().sharedMaterial = art.Plinth.GetComponent<MeshRenderer>().sharedMaterial;
+        }
+
         void Prop(GameObject prefab, float x, float z, float yaw)
         {
             if (prefab == null) return;
@@ -266,6 +305,8 @@ namespace Lockstep.View
         {
             if (wallMesh != null) Destroy(wallMesh);
             if (envMesh != null) Destroy(envMesh);
+            if (plinthMesh != null) Destroy(plinthMesh);
+            plinthMesh = null;
             wallMesh = null;
             envMesh = null;
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);

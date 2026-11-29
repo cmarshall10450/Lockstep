@@ -81,9 +81,25 @@ namespace Lockstep.View
             return new Vector2(v.x, v.y);
         }
 
+        /// <summary>
+        /// When above zero, <see cref="Box"/> bevels its edges by up to this much (less on thin
+        /// parts, so a 1 cm trim strip doesn't turn into a sausage).
+        /// </summary>
+        public float AutoBevel;
+
         /// <summary>Axis-aligned box around <paramref name="center"/>.</summary>
         public void Box(int sub, Vector3 center, Vector3 size)
         {
+            if (AutoBevel > 0f)
+            {
+                float thinnest = Mathf.Min(size.x, Mathf.Min(size.y, size.z));
+                float bevel = Mathf.Min(AutoBevel, thinnest * 0.18f);
+                if (bevel > 0.002f)
+                {
+                    Rounded(sub, center, size, bevel);
+                    return;
+                }
+            }
             var footprint = new Vector2(size.x, size.z);
             Tapered(sub, center - new Vector3(0f, size.y / 2f, 0f), footprint, footprint, size.y);
         }
@@ -106,18 +122,80 @@ namespace Lockstep.View
             Quad(sub, b3, t3, t0, b0); // -x
         }
 
-        /// <summary>Upright cylinder standing on <paramref name="baseCenter"/>.</summary>
+        /// <summary>
+        /// A box with every edge and corner cut at 45° by <paramref name="bevel"/>: still low-poly,
+        /// but the edges catch the light instead of being knife-sharp.
+        /// </summary>
+        public void Rounded(int sub, Vector3 center, Vector3 size, float bevel)
+        {
+            Vector3 h = size / 2f;
+            bevel = Mathf.Min(bevel, Mathf.Min(h.x, Mathf.Min(h.y, h.z)) * 0.9f);
+            if (bevel <= 0.0005f) { Box(sub, center, size); return; }
+
+            // Points on each face, inset by the bevel along the face's two other axes.
+            Vector3 Fx(float sx, float sy, float sz) => center + new Vector3(sx * h.x, sy * (h.y - bevel), sz * (h.z - bevel));
+            Vector3 Fy(float sx, float sy, float sz) => center + new Vector3(sx * (h.x - bevel), sy * h.y, sz * (h.z - bevel));
+            Vector3 Fz(float sx, float sy, float sz) => center + new Vector3(sx * (h.x - bevel), sy * (h.y - bevel), sz * h.z);
+
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Outward(sub, center, Fx(s, -1, -1), Fx(s, -1, 1), Fx(s, 1, 1), Fx(s, 1, -1));
+                Outward(sub, center, Fy(-1, s, -1), Fy(-1, s, 1), Fy(1, s, 1), Fy(1, s, -1));
+                Outward(sub, center, Fz(-1, -1, s), Fz(-1, 1, s), Fz(1, 1, s), Fz(1, -1, s));
+            }
+            for (int a = -1; a <= 1; a += 2)
+            for (int b = -1; b <= 1; b += 2)
+            {
+                Outward(sub, center, Fx(a, b, -1), Fx(a, b, 1), Fy(a, b, 1), Fy(a, b, -1)); // edges along z
+                Outward(sub, center, Fy(-1, a, b), Fy(1, a, b), Fz(1, a, b), Fz(-1, a, b)); // edges along x
+                Outward(sub, center, Fx(a, -1, b), Fx(a, 1, b), Fz(a, 1, b), Fz(a, -1, b)); // edges along y
+            }
+            for (int sx = -1; sx <= 1; sx += 2)
+            for (int sy = -1; sy <= 1; sy += 2)
+            for (int sz = -1; sz <= 1; sz += 2)
+                OutwardTri(sub, center, Fx(sx, sy, sz), Fy(sx, sy, sz), Fz(sx, sy, sz));
+        }
+
+        /// <summary>Adds a quad (any vertex order round its edge) wound so it faces away from <paramref name="inside"/>.</summary>
+        public void Outward(int sub, Vector3 inside, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            Vector3 n = Vector3.Cross(b - a, c - a);
+            if (Vector3.Dot(n, (a + b + c + d) / 4f - inside) < 0f) Quad(sub, a, d, c, b);
+            else Quad(sub, a, b, c, d);
+        }
+
+        void OutwardTri(int sub, Vector3 inside, Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 n = Vector3.Cross(b - a, c - a);
+            if (Vector3.Dot(n, (a + b + c) / 3f - inside) < 0f) Tri(sub, a, c, b);
+            else Tri(sub, a, b, c);
+        }
+
+        /// <summary>
+        /// Upright cylinder standing on <paramref name="baseCenter"/>. Its sides are smooth-shaded
+        /// (normals follow the curve), so a low segment count still reads as round.
+        /// </summary>
         public void Cylinder(int sub, Vector3 baseCenter, float radius, float height, int segments)
         {
-            Vector3 P(int i, float y)
+            Vector3 Dir(int i)
             {
                 float a = i * Mathf.PI * 2f / segments;
-                return baseCenter + new Vector3(Mathf.Cos(a) * radius, y, Mathf.Sin(a) * radius);
+                return new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
             }
+            Vector3 P(int i, float y) => baseCenter + Dir(i) * radius + Vector3.up * y;
             Vector3 top = baseCenter + Vector3.up * height;
+            float circumference = Mathf.PI * 2f * radius;
             for (int i = 0; i < segments; i++)
             {
-                Quad(sub, P(i, 0f), P(i, height), P(i + 1, height), P(i + 1, 0f));
+                Vector3 a = Transform.MultiplyPoint3x4(P(i, 0f)), b = Transform.MultiplyPoint3x4(P(i, height));
+                Vector3 c = Transform.MultiplyPoint3x4(P(i + 1, height)), d = Transform.MultiplyPoint3x4(P(i + 1, 0f));
+                Vector3 n0 = Transform.MultiplyVector(Dir(i)).normalized, n1 = Transform.MultiplyVector(Dir(i + 1)).normalized;
+                float u0 = circumference * i / segments, u1 = circumference * (i + 1) / segments;
+                int k = vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
+                normals.Add(n0); normals.Add(n0); normals.Add(n1); normals.Add(n1);
+                uvs.Add(new Vector2(u0, 0f)); uvs.Add(new Vector2(u0, height)); uvs.Add(new Vector2(u1, height)); uvs.Add(new Vector2(u1, 0f));
+                triangles[sub].AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
                 Tri(sub, top, P(i + 1, height), P(i, height));
                 Tri(sub, baseCenter, P(i, 0f), P(i + 1, 0f));
             }

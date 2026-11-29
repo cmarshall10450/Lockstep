@@ -62,6 +62,14 @@ namespace Lockstep.View
             root = documentRoot.Q("root");
             if (uiFont != null) root.style.unityFontDefinition = FontDefinition.FromFont(uiFont);
 
+            // No keyboard UI navigation. With the Input Manager, UI Toolkit turns the Horizontal and
+            // Vertical axes (W/A/S/D and the arrows) into navigation, which moved focus out of a code
+            // editor in the middle of typing "MOVE W", and Submit (Enter, Space) would "press" the
+            // last button clicked. Keys belong to the editors and the game's own shortcuts.
+            documentRoot.RegisterCallback<NavigationMoveEvent>(StopNavigation, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<NavigationSubmitEvent>(StopNavigation, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<NavigationCancelEvent>(StopNavigation, TrickleDown.TrickleDown);
+
             levelNumber = root.Q<Label>("levelNumber");
             levelTitle = root.Q<Label>("levelTitle");
             levelBrief = root.Q<Label>("levelBrief");
@@ -148,6 +156,12 @@ namespace Lockstep.View
                 displayModes.Add(b);
                 displayButtons.Add(b);
             }
+        }
+
+        static void StopNavigation(EventBase evt)
+        {
+            evt.StopPropagation();
+            (evt.target as VisualElement)?.focusController?.IgnoreEvent(evt);
         }
 
         Icon AddTransport(Icon.Shape shape, string tooltip, Action onClick, bool primary)

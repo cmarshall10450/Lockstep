@@ -51,44 +51,58 @@ namespace Lockstep.View.Editor
 
             public Materials()
             {
-                Texture2D tread = FactoryTextures.TreadPlate();
-                Texture2D panel = FactoryTextures.WallPanel();
-                Texture2D hazard = FactoryTextures.Hazard();
-                Texture2D concrete = FactoryTextures.Concrete();
-                // Planar UVs are in world units with tiles centred on whole numbers, so tile-sized
-                // textures are offset half a tile to put their edges on the tile edges.
+                Surface tread = FactoryTextures.TreadPlate();
+                Surface panel = FactoryTextures.WallPanel();
+                Surface hazard = FactoryTextures.Hazard();
+                Surface concrete = FactoryTextures.Concrete();
+                Surface paint = FactoryTextures.PaintedMetal();
+                Surface rubber = FactoryTextures.Rubber();
+                Surface brushed = FactoryTextures.BrushedMetal();
+                Surface wood = FactoryTextures.WoodPlanks();
+                Surface cardboard = FactoryTextures.Cardboard();
+                // Planar UVs are in world (or model) units with tiles centred on whole numbers, so
+                // tile-sized textures are offset half a tile to put their edges on the tile edges.
                 var half = new Vector2(0.5f, 0.5f);
+                var one = Vector2.one;
+                Vector2 T(float s) => new Vector2(s, s);
 
-                Paint = Lit("Paint", Color.white, 0.55f, 0.15f);
-                Dark = Lit("Dark", new Color(0.09f, 0.095f, 0.11f), 0.35f, 0f);
-                Metal = Lit("Metal", new Color(0.56f, 0.58f, 0.62f), 0.62f, 0.75f);
+                // Tinted per robot / per value / per barrel through _BaseColor, so these are white.
+                Paint = Lit("Paint", Color.white, 0.5f, 0.2f, null, paint, T(1.1f), Vector2.zero, 0.8f);
+                CrateBody = Lit("CrateBody", Color.white, 0.22f, 0f, null, wood, T(3.6f), Vector2.zero);
+                BarrelRed = Lit("BarrelRed", new Color(0.7f, 0.16f, 0.12f), 0.45f, 0.3f, null, paint, T(1.6f), Vector2.zero);
+                BarrelBlue = Lit("BarrelBlue", new Color(0.16f, 0.34f, 0.68f), 0.45f, 0.3f, null, paint, T(1.6f), Vector2.zero);
+
+                Dark = Lit("Dark", new Color(0.7f, 0.7f, 0.75f), 0.2f, 0f, null, rubber, T(3f), Vector2.zero, 0.7f);
+                Metal = Lit("Metal", new Color(0.95f, 0.96f, 1f), 0.6f, 0.7f, null, brushed, T(2f), Vector2.zero);
                 Visor = Lit("Visor", Color.black, 0.9f, 0f, new Color(0.55f, 1.6f, 2.2f));
-                CrateBody = Lit("CrateBody", Color.white, 0.25f, 0f);
-                CrateFrame = Lit("CrateFrame", new Color(0.27f, 0.2f, 0.13f), 0.2f, 0f);
-                Floor = Lit("Floor", new Color(0.92f, 0.94f, 0.97f), 0.42f, 0.55f, null, tread, Vector2.one, half);
-                Wall = Lit("Wall", Color.white, 0.32f, 0.35f, null, panel, Vector2.one, new Vector2(0.5f, 0.12f));
-                WallCap = Lit("WallCap", new Color(0.42f, 0.44f, 0.48f), 0.38f, 0.5f, null, tread, Vector2.one, half);
-                InputBase = Lit("InputBase", new Color(0.17f, 0.31f, 0.23f), 0.3f, 0f);
-                OutputBase = Lit("OutputBase", new Color(0.17f, 0.21f, 0.36f), 0.3f, 0f);
+                CrateFrame = Lit("CrateFrame", new Color(0.42f, 0.3f, 0.2f), 0.2f, 0f, null, wood, T(3.6f), Vector2.zero);
+                Floor = Lit("Floor", new Color(0.92f, 0.94f, 0.97f), 0.42f, 0.55f, null, tread, one, half);
+                Wall = Lit("Wall", Color.white, 0.32f, 0.35f, null, panel, one, new Vector2(0.5f, 0.12f));
+                WallCap = Lit("WallCap", new Color(0.42f, 0.44f, 0.48f), 0.38f, 0.5f, null, tread, one, half);
+                InputBase = Lit("InputBase", new Color(0.32f, 0.58f, 0.42f), 0.35f, 0.2f, null, paint, T(2f), Vector2.zero);
+                OutputBase = Lit("OutputBase", new Color(0.32f, 0.4f, 0.68f), 0.35f, 0.2f, null, paint, T(2f), Vector2.zero);
                 GlowGreen = Lit("GlowGreen", new Color(0.1f, 0.3f, 0.15f), 0.6f, 0f, new Color(0.35f, 2.2f, 0.8f));
                 GlowBlue = Lit("GlowBlue", new Color(0.1f, 0.15f, 0.35f), 0.6f, 0f, new Color(0.5f, 1.0f, 2.8f));
                 GlowRed = Lit("GlowRed", new Color(0.5f, 0.05f, 0.05f), 0.5f, 0f, new Color(2.6f, 0.22f, 0.15f));
-                Plinth = Lit("Plinth", new Color(0.55f, 0.55f, 0.56f), 0.15f, 0f, null, concrete, new Vector2(0.5f, 0.5f), Vector2.zero);
-                Hazard = Lit("Hazard", Color.white, 0.3f, 0.05f, null, hazard, Vector2.one, Vector2.zero);
-                Ground = Lit("Ground", Color.white, 0.18f, 0f, null, concrete, new Vector2(0.25f, 0.25f), Vector2.zero);
-                Walkway = Lit("Walkway", new Color(0.86f, 0.64f, 0.1f), 0.25f, 0f);
-                Steel = Lit("Steel", new Color(0.30f, 0.34f, 0.38f), 0.45f, 0.65f);
-                Pipe = Lit("Pipe", new Color(0.56f, 0.58f, 0.6f), 0.55f, 0.85f);
-                PipeCopper = Lit("PipeCopper", new Color(0.62f, 0.36f, 0.2f), 0.5f, 0.85f);
-                BarrelRed = Lit("BarrelRed", new Color(0.62f, 0.13f, 0.1f), 0.5f, 0.3f);
-                BarrelBlue = Lit("BarrelBlue", new Color(0.13f, 0.3f, 0.6f), 0.5f, 0.3f);
-                Wood = Lit("Wood", new Color(0.52f, 0.38f, 0.23f), 0.2f, 0f);
-                Cardboard = Lit("Cardboard", new Color(0.63f, 0.48f, 0.31f), 0.15f, 0f);
-                Belt = Lit("Belt", new Color(0.05f, 0.05f, 0.055f), 0.25f, 0f);
+                Plinth = Lit("Plinth", new Color(0.55f, 0.55f, 0.56f), 0.15f, 0f, null, concrete, T(0.5f), Vector2.zero);
+                Hazard = Lit("Hazard", Color.white, 0.3f, 0.05f, null, hazard, one, Vector2.zero);
+                Ground = Lit("Ground", Color.white, 0.18f, 0f, null, concrete, T(0.25f), Vector2.zero);
+                // Paint laid over concrete: the grain shows through the yellow.
+                Walkway = Lit("Walkway", new Color(0.9f, 0.7f, 0.14f), 0.25f, 0f, null, concrete, T(0.25f), Vector2.zero, 0.6f);
+                Steel = Lit("Steel", new Color(0.42f, 0.47f, 0.52f), 0.45f, 0.55f, null, paint, T(1.2f), Vector2.zero);
+                Pipe = Lit("Pipe", new Color(0.9f, 0.92f, 0.95f), 0.55f, 0.8f, null, brushed, T(1.5f), Vector2.zero);
+                PipeCopper = Lit("PipeCopper", new Color(0.95f, 0.58f, 0.36f), 0.5f, 0.8f, null, brushed, T(1.5f), Vector2.zero);
+                Wood = Lit("Wood", new Color(0.66f, 0.5f, 0.32f), 0.2f, 0f, null, wood, T(1.2f), Vector2.zero);
+                Cardboard = Lit("Cardboard", new Color(1f, 0.92f, 0.82f), 0.15f, 0f, null, cardboard, T(2.5f), Vector2.zero);
+                Belt = Lit("Belt", new Color(0.55f, 0.55f, 0.58f), 0.15f, 0f, null, rubber, T(2f), Vector2.zero, 0.7f);
             }
 
             static Material Lit(string name, Color color, float smoothness, float metallic, Color? emission = null,
-                Texture2D texture = null, Vector2 tiling = default, Vector2 offset = default)
+                Surface? surface = null, Vector2 tiling = default, Vector2 offset = default, float bumpScale = 1f) =>
+                Lit(name, color, smoothness, metallic, emission, surface?.Albedo, tiling, offset, surface?.Normal, bumpScale);
+
+            static Material Lit(string name, Color color, float smoothness, float metallic, Color? emission,
+                Texture2D texture, Vector2 tiling, Vector2 offset, Texture2D normal, float bumpScale)
             {
                 string path = MatDir + "/" + name + ".mat";
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -105,6 +119,11 @@ namespace Lockstep.View.Editor
                 mat.SetTexture("_BaseMap", texture);
                 mat.SetTextureScale("_BaseMap", texture != null ? tiling : Vector2.one);
                 mat.SetTextureOffset("_BaseMap", texture != null ? offset : Vector2.zero);
+                // Normal map from the same painted height, sharing the base map's tiling.
+                mat.SetTexture("_BumpMap", normal);
+                mat.SetFloat("_BumpScale", bumpScale);
+                if (normal != null) mat.EnableKeyword("_NORMALMAP");
+                else mat.DisableKeyword("_NORMALMAP");
                 if (emission.HasValue)
                 {
                     mat.EnableKeyword("_EMISSION");
@@ -132,7 +151,19 @@ namespace Lockstep.View.Editor
                 AssetDatabase.CreateAsset(mesh, path);
                 return mesh;
             }
-            EditorUtility.CopySerialized(mesh, existing);
+            // Rewrite the existing asset through the Mesh API (keeps its GUID). Copying the
+            // serialized data over it instead left the editor drawing the new triangles with the
+            // old submesh ranges, so parts showed the wrong materials until Unity restarted.
+            existing.Clear();
+            existing.SetVertices(mesh.vertices);
+            existing.SetNormals(mesh.normals);
+            existing.SetUVs(0, mesh.uv);
+            existing.subMeshCount = mesh.subMeshCount;
+            for (int i = 0; i < mesh.subMeshCount; i++) existing.SetTriangles(mesh.GetTriangles(i), i);
+            existing.RecalculateBounds();
+            existing.RecalculateTangents();
+            existing.UploadMeshData(false);
+            Object.DestroyImmediate(mesh);
             EditorUtility.SetDirty(existing);
             return existing;
         }
@@ -140,11 +171,11 @@ namespace Lockstep.View.Editor
         /// <summary>Tracks and chassis: submeshes dark, metal.</summary>
         static Mesh RobotBase()
         {
-            var k = new MeshKit(2);
+            var k = new MeshKit(2) { AutoBevel = 0.02f };
             for (int side = -1; side <= 1; side += 2)
             {
-                k.Box(0, new Vector3(side * 0.235f, 0.085f, 0f), new Vector3(0.13f, 0.15f, 0.56f));
-                k.Tapered(0, new Vector3(side * 0.235f, 0.01f, 0f), new Vector2(0.13f, 0.48f), new Vector2(0.13f, 0.56f), 0.01f);
+                // Tracks: well rounded, so they read as belts rather than bricks.
+                k.Rounded(0, new Vector3(side * 0.235f, 0.085f, 0f), new Vector3(0.13f, 0.16f, 0.58f), 0.05f);
                 // Sprockets at the ends of each track.
                 k.Box(1, new Vector3(side * 0.305f, 0.085f, 0.21f), new Vector3(0.02f, 0.08f, 0.08f));
                 k.Box(1, new Vector3(side * 0.305f, 0.085f, -0.21f), new Vector3(0.02f, 0.08f, 0.08f));
@@ -166,7 +197,7 @@ namespace Lockstep.View.Editor
         /// <summary>Cab, cargo bed and antenna: submeshes paint, dark, metal, visor (see RobotView slots).</summary>
         static Mesh RobotUpper()
         {
-            var k = new MeshKit(4);
+            var k = new MeshKit(4) { AutoBevel = 0.018f };
             Fenders(k);
             // Cargo bed at the back, where a carried crate sits.
             k.Box(0, new Vector3(0f, 0.22f, -0.1f), new Vector3(0.5f, 0.05f, 0.44f));
@@ -176,8 +207,8 @@ namespace Lockstep.View.Editor
             k.Box(1, new Vector3(0f, 0.248f, -0.1f), new Vector3(0.42f, 0.006f, 0.36f));
 
             // Cab at the front with a glowing visor.
-            k.Tapered(0, new Vector3(0f, 0.195f, 0.19f), new Vector2(0.46f, 0.22f), new Vector2(0.36f, 0.16f), 0.30f, new Vector2(0f, -0.01f));
-            k.Tapered(1, new Vector3(0f, 0.495f, 0.18f), new Vector2(0.36f, 0.16f), new Vector2(0.30f, 0.11f), 0.035f);
+            k.Rounded(0, new Vector3(0f, 0.345f, 0.185f), new Vector3(0.42f, 0.3f, 0.21f), 0.045f);
+            k.Rounded(1, new Vector3(0f, 0.505f, 0.18f), new Vector3(0.34f, 0.03f, 0.16f), 0.012f);
             k.Box(3, new Vector3(0f, 0.405f, 0.285f), new Vector3(0.30f, 0.075f, 0.03f));
             k.Box(1, new Vector3(0f, 0.405f, 0.278f), new Vector3(0.34f, 0.1f, 0.02f));
             // Side windows, so the visor's state colour reads from any camera angle.
@@ -200,7 +231,7 @@ namespace Lockstep.View.Editor
         /// <summary>Crate, origin at the bottom centre: submeshes body (tinted by value), frame.</summary>
         static Mesh Crate()
         {
-            var k = new MeshKit(2);
+            var k = new MeshKit(2) { AutoBevel = 0.012f };
             const float s = 0.28f, h = s / 2f, bar = 0.035f;
             k.Box(0, new Vector3(0f, h, 0f), new Vector3(s, s, s));
             float e = h - bar / 2f + 0.006f;
@@ -219,7 +250,7 @@ namespace Lockstep.View.Editor
         static Mesh FloorTile()
         {
             var k = new MeshKit(1);
-            k.Tapered(0, new Vector3(0f, -0.12f, 0f), new Vector2(0.98f, 0.98f), new Vector2(0.95f, 0.95f), 0.12f);
+            k.Rounded(0, new Vector3(0f, -0.06f, 0f), new Vector3(0.97f, 0.12f, 0.97f), 0.035f);
             return k.Build("Floor");
         }
 
@@ -229,8 +260,8 @@ namespace Lockstep.View.Editor
         /// </summary>
         static Mesh InputPad()
         {
-            var k = new MeshKit(4);
-            k.Tapered(0, new Vector3(0f, -0.12f, 0f), new Vector2(0.98f, 0.98f), new Vector2(0.95f, 0.95f), 0.12f);
+            var k = new MeshKit(4) { AutoBevel = 0.015f };
+            k.Rounded(0, new Vector3(0f, -0.06f, 0f), new Vector3(0.97f, 0.12f, 0.97f), 0.035f);
             k.Box(3, new Vector3(0f, 0.032f, 0f), new Vector3(0.6f, 0.036f, 0.9f));
             for (int i = -1; i <= 1; i++) k.Box(1, new Vector3(0f, 0.053f, i * 0.3f), new Vector3(0.58f, 0.008f, 0.025f));
             foreach (float z in new[] { -0.45f, 0.45f })
@@ -254,8 +285,8 @@ namespace Lockstep.View.Editor
         /// </summary>
         static Mesh OutputPad()
         {
-            var k = new MeshKit(4);
-            k.Tapered(0, new Vector3(0f, -0.12f, 0f), new Vector2(0.98f, 0.98f), new Vector2(0.95f, 0.95f), 0.12f);
+            var k = new MeshKit(4) { AutoBevel = 0.015f };
+            k.Rounded(0, new Vector3(0f, -0.06f, 0f), new Vector3(0.97f, 0.12f, 0.97f), 0.035f);
             for (int side = -1; side <= 1; side += 2)
             {
                 k.Box(3, new Vector3(0f, 0.004f, side * 0.43f), new Vector3(0.92f, 0.008f, 0.08f));
@@ -290,7 +321,7 @@ namespace Lockstep.View.Editor
         /// <summary>Oil drum: submeshes paint, dark (bands and lid).</summary>
         static Mesh Barrel()
         {
-            var k = new MeshKit(2);
+            var k = new MeshKit(2) { AutoBevel = 0.015f };
             k.Cylinder(0, Vector3.zero, 0.21f, 0.6f, 14);
             foreach (float y in new[] { 0.12f, 0.45f }) k.Cylinder(1, new Vector3(0f, y, 0f), 0.217f, 0.035f, 14);
             k.Cylinder(1, new Vector3(0f, 0.6f, 0f), 0.19f, 0.012f, 14);
@@ -301,7 +332,7 @@ namespace Lockstep.View.Editor
         /// <summary>Pallet stacked with taped boxes: submeshes wood, cardboard, tape.</summary>
         static Mesh Pallet()
         {
-            var k = new MeshKit(3);
+            var k = new MeshKit(3) { AutoBevel = 0.015f };
             for (int i = -1; i <= 1; i++) k.Box(0, new Vector3(0f, 0.045f, i * 0.38f), new Vector3(0.9f, 0.07f, 0.1f));
             for (int i = -2; i <= 2; i++) k.Box(0, new Vector3(i * 0.2f, 0.095f, 0f), new Vector3(0.14f, 0.025f, 0.9f));
             var boxes = new[] { new Vector3(-0.21f, 0.108f, -0.21f), new Vector3(0.21f, 0.108f, -0.21f), new Vector3(-0.21f, 0.108f, 0.21f), new Vector3(0.21f, 0.108f, 0.21f), new Vector3(0.05f, 0.46f, 0.02f) };
@@ -317,7 +348,7 @@ namespace Lockstep.View.Editor
         /// <summary>Steel I-beam column with a hazard-striped guard at its foot: submeshes steel, hazard.</summary>
         static Mesh Column()
         {
-            var k = new MeshKit(2);
+            var k = new MeshKit(2) { AutoBevel = 0.015f };
             const float h = 3.2f;
             k.Box(0, new Vector3(0f, 0.02f, 0f), new Vector3(0.5f, 0.04f, 0.5f));
             for (int side = -1; side <= 1; side += 2) k.Box(0, new Vector3(0f, h / 2f, side * 0.15f), new Vector3(0.36f, h, 0.05f));
@@ -329,7 +360,7 @@ namespace Lockstep.View.Editor
         /// <summary>Safety bollard: submeshes yellow, dark band.</summary>
         static Mesh Bollard()
         {
-            var k = new MeshKit(2);
+            var k = new MeshKit(2) { AutoBevel = 0.015f };
             k.Cylinder(0, Vector3.zero, 0.07f, 0.55f, 10);
             k.Cylinder(1, new Vector3(0f, 0.38f, 0f), 0.073f, 0.06f, 10);
             k.Cylinder(1, new Vector3(0f, 0.55f, 0f), 0.05f, 0.02f, 10);
@@ -347,7 +378,7 @@ namespace Lockstep.View.Editor
         /// <summary>A frame of red bars around a tile, shown where a run failed.</summary>
         static Mesh FailMarker()
         {
-            var k = new MeshKit(1);
+            var k = new MeshKit(1) { AutoBevel = 0.015f };
             const float r = 0.47f, w = 0.06f, h = 0.05f;
             for (int side = -1; side <= 1; side += 2)
             {
