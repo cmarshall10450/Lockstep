@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds the playback layer outside Unity from the same source files Unity compiles.
+       netstandard2.1 + C# 9 matches what Unity 6 supports, so code that builds here builds there. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>Lockstep.Playback</AssemblyName>
+    <RootNamespace>Lockstep.Playback</RootNamespace>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Lockstep.Playback/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Lockstep.Sim/Lockstep.Sim.csproj" />
+  </ItemGroup>
+</Project>

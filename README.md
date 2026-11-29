@@ -2,7 +2,9 @@
 
 A puzzle game about concurrency. You program a small crew of robots on a factory floor. Every robot runs its own program at the same time, one instruction per tick. Moving one robot is easy. The puzzles come from getting several of them to share space and hand things to each other without crashing or getting stuck.
 
-This repo currently holds **step 1: the simulation**. That's the language, the tick engine, nine levels and a test suite, all in plain C# with no Unity dependency. Rendering, the code editor and the debugger UI come next.
+So far the repo has:
+- **The simulation:** the language, the tick engine, nine levels and a test suite, in plain C# with no Unity dependency.
+- **A greybox Unity view:** the board drawn with primitive shapes, a code editor panel, and play/step/scrub controls.
 
 ## Layout
 
@@ -12,10 +14,13 @@ Assets/
     Lang/                  compiler: source text -> instructions, with positioned errors
     Core/                  Simulation, MoveResolver, SimState, BoardPrinter, XorShift
     Levels/                LevelDef, LevelParser, TestCase, Solution, Evaluator (scoring)
+  Lockstep.Playback/       timeline over recorded runs, smooth robot movement, level/solution files (no Unity refs)
+  Lockstep.View/           greybox Unity layer: BoardView (3D board), GreyboxGame (UI), GreyboxBootstrap
   Levels/                  01-delivery.txt ... 09-sorting-office.txt
   Tests/EditMode/          NUnit tests + reference solutions (Solutions/*.lks)
 Tools/
   Lockstep.Sim/            builds the same sim source outside Unity (netstandard2.1, C# 9)
+  Lockstep.Playback/       same for the playback layer
   Lockstep.Sim.Tests/      runs Assets/Tests/EditMode with `dotnet test`
   Lockstep.Cli/            console runner
 docs/RULES.md              the full rules spec
@@ -44,11 +49,20 @@ Try running the timing-based Handoff solution against Rush Hour. It passes case 
 dotnet run --project Tools/Lockstep.Cli -- eval Assets/Levels/06-rush-hour.txt Assets/Tests/EditMode/Solutions/05-handoff.lks
 ```
 
-## Opening in Unity
+## Playing in Unity
 
-1. In Unity Hub, choose **Add project from disk** and pick this folder. Open it with Unity 6.
+1. In Unity Hub, choose **Add project from disk** and pick this folder. Open it with Unity 6 (Built-in or URP both work).
 2. Unity generates `ProjectSettings/` and `Packages/` on first open. Commit those.
-3. Run the tests under **Window → General → Test Runner → EditMode**. These are the same tests `dotnet test` runs.
+3. Open any scene (the default one is fine) and press **Play**. `GreyboxBootstrap` builds the whole game from code, so there's no scene to set up.
+4. Write code for each robot in the left panel. Then:
+   - **Run** simulates the chosen test case and plays it back.
+   - **< / >** step one tick; the slider scrubs; 1x–64x sets the speed.
+   - **Submit** runs every case plus a hidden one and shows your score.
+5. Your code is saved per level under `Application.persistentDataPath/solutions/`.
+
+Run the tests under **Window → General → Test Runner → EditMode**. These are the same tests `dotnet test` runs.
+
+The greybox reads levels from `Assets/Levels` on disk, so it works in the editor only. Builds will need the levels moved to `StreamingAssets` or loaded as `TextAsset`s.
 
 ## Levels
 
@@ -66,7 +80,6 @@ dotnet run --project Tools/Lockstep.Cli -- eval Assets/Levels/06-rush-hour.txt A
 
 ## Next steps
 
-- Greybox Unity view: a `BoardView` that builds tiles from a `LevelDef`, and `RobotView`s that interpolate between `Simulation.History` snapshots. Timeline scrubbing is just indexing into that history.
-- Code editor (UI Toolkit) with squiggles from `Diagnostic` line, column and length.
+- Real code editor (UI Toolkit) with syntax colours, a running-line marker and squiggles from `Diagnostic` line, column and length. The greybox uses a plain IMGUI text box.
 - Debugger: per-robot swimlanes, plus a wait-graph overlay from `Failure.WaitGraph`.
 - More levels: tool shortage (lock ordering), bounded buffers, pipelines.

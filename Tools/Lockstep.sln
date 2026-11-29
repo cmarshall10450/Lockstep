@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lockstep.Sim.Tests", "Locks
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lockstep.Cli", "Lockstep.Cli\Lockstep.Cli.csproj", "{1B163165-38C2-427A-9309-87355ED9E650}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lockstep.Playback", "Lockstep.Playback\Lockstep.Playback.csproj", "{9FAA21EA-B1FF-4404-B069-601EF3A0AE9F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +32,9 @@ Global
 		{1B163165-38C2-427A-9309-87355ED9E650}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1B163165-38C2-427A-9309-87355ED9E650}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1B163165-38C2-427A-9309-87355ED9E650}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9FAA21EA-B1FF-4404-B069-601EF3A0AE9F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9FAA21EA-B1FF-4404-B069-601EF3A0AE9F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9FAA21EA-B1FF-4404-B069-601EF3A0AE9F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9FAA21EA-B1FF-4404-B069-601EF3A0AE9F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

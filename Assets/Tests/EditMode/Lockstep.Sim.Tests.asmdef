@@ -2,7 +2,8 @@
     "name": "Lockstep.Sim.Tests",
     "rootNamespace": "Lockstep.Sim.Tests",
     "references": [
-        "Lockstep.Sim"
+        "Lockstep.Sim",
+        "Lockstep.Playback"
     ],
     "includePlatforms": [
         "Editor"

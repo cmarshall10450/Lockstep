@@ -19,5 +19,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Lockstep.Sim/Lockstep.Sim.csproj" />
+    <ProjectReference Include="../Lockstep.Playback/Lockstep.Playback.csproj" />
   </ItemGroup>
 </Project>

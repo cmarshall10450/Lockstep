@@ -1,0 +1,17 @@
+{
+    "name": "Lockstep.View",
+    "rootNamespace": "Lockstep.View",
+    "references": [
+        "Lockstep.Sim",
+        "Lockstep.Playback"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
